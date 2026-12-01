@@ -1,5 +1,5 @@
 /**
- * Promo / gift codes (v3.0.0).
+ * Promo / gift codes (v3.1.0).
  *
  * Three built-in codes work on a fresh install and are materialised in the
  * database on first use, so redemptions, usage caps and per-user limits behave

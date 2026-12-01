@@ -86,7 +86,7 @@ export function buildReportCsv(input: TelemetryReportInput): string {
   blocks.push(
     toCsv(["SECTION", "FIELD", "VALUE"], [
       ["META", "APP", "GLOBAL IP TRACKER"],
-      ["META", "VERSION", "3.0.0"],
+      ["META", "VERSION", "3.1.0"],
       ["META", "GENERATED_AT", input.generatedAt],
       ["META", "PLAN", input.plan],
       ["META", "USER", input.user ?? "guest"],

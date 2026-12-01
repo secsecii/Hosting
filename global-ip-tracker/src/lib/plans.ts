@@ -21,7 +21,10 @@ export interface PlanDefinition {
   bonusCredits: number;
   /** Starting balance for a brand-new account. */
   startingCredits: number;
-  /** Daily IP lookups; 0 = unlimited. */
+  /**
+   * Daily IP lookups (v3.1.0: FREE 10 · PREMIUM 30). `0` still means unlimited
+   * for a custom admin override, but no shipped plan uses it any more.
+   */
   dailyLimit: number;
   /** Maximum IPs per batch request. */
   batchLimit: number;
@@ -46,7 +49,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     priceKrw: 0,
     bonusCredits: 0,
     startingCredits: 100,
-    dailyLimit: 20,
+    dailyLimit: 10,
     batchLimit: 3,
     geofenceLimit: 3,
     waypointLimit: 10,
@@ -54,8 +57,9 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     ultraPriority: false,
     features: [
       "기본 크레딧 100",
-      "일일 IP 조회 20회",
+      "일일 IP 추적 10회",
       "배치 분석 3개 IP",
+      "관리자 접속 승인 대기열",
       "지오펜스 3개 · 웨이포인트 10개",
       "정밀 추적 · 텔레메트리 JSON",
     ],
@@ -68,7 +72,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     priceKrw: 9_900,
     bonusCredits: 500,
     startingCredits: 500,
-    dailyLimit: 0,
+    dailyLimit: 30,
     batchLimit: 15,
     geofenceLimit: 25,
     waypointLimit: 100,
@@ -76,7 +80,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     ultraPriority: false,
     features: [
       "가입 즉시 +500 크레딧",
-      "일일 IP 조회 무제한",
+      "일일 IP 추적 30회 (프리미엄)",
       "배치 분석 최대 15개 IP",
       "JSON · CSV 내보내기",
       "지오펜스 25개 · 웨이포인트 100개",
@@ -90,7 +94,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     priceKrw: 29_000,
     bonusCredits: 2_500,
     startingCredits: 2_500,
-    dailyLimit: 0,
+    dailyLimit: 30,
     batchLimit: 50,
     geofenceLimit: 0,
     waypointLimit: 0,
@@ -98,6 +102,7 @@ export const PLANS: Record<PlanId, PlanDefinition> = {
     ultraPriority: true,
     features: [
       "가입 즉시 +2,500 크레딧",
+      "일일 IP 추적 30회 (프리미엄) · 우선 승인",
       "초정밀 ULTRA-EXACT 10m 락 우선 엔진",
       "배치 분석 최대 50개 IP",
       "지오펜스 · 웨이포인트 무제한",
@@ -139,6 +144,43 @@ export function planName(id: string | null | undefined): string {
 
 export function isUnlimited(value: number): boolean {
   return value === 0;
+}
+
+/**
+ * v3.1.0 daily IP-tracking quota. FREE gets 10 lookups a day, every premium tier
+ * (PRO · PREMIUM+) gets 30. Guests are always FREE unless an admin approved their
+ * queue ticket with premium.
+ */
+export const DAILY_IP_QUOTA = {
+  FREE: 10,
+  PREMIUM: 30,
+} as const;
+
+/** Human-readable quota line used by the HUD, header and unlock screens. */
+export function quotaLabel(usedToday: number, dailyLimit: number, premium: boolean): string {
+  const limit = dailyLimit > 0 ? dailyLimit : DAILY_IP_QUOTA.PREMIUM;
+  return `오늘 IP 추적: ${usedToday} / ${limit}회${premium ? " · 프리미엄" : ""}`;
+}
+
+/**
+ * The daily limit actually enforced for an account.
+ *
+ * v3.1.0 moved the limits to 10 (FREE) / 30 (프리미엄), so the v2 defaults stored on
+ * old rows (`20` for FREE, `0` = unlimited) are treated as "no override". Any
+ * other positive number is an admin override and wins.
+ */
+export function effectiveDailyLimit(planId: PlanId | string | null | undefined, rawLimit: number): number {
+  const plan = planOf(planId);
+  const baseline = plan.id === "FREE" ? DAILY_IP_QUOTA.FREE : DAILY_IP_QUOTA.PREMIUM;
+  if (rawLimit <= 0) return baseline;
+  if (plan.id === "FREE" && rawLimit === 20) return baseline;
+  return rawLimit;
+}
+
+/** The message shown when a visitor has spent the whole daily allowance. */
+export function quotaBlockedMessage(dailyLimit: number): string {
+  const limit = dailyLimit > 0 ? dailyLimit : DAILY_IP_QUOTA.FREE;
+  return `오늘 IP 추적 한도(${limit}회)를 모두 사용했어요. 프리미엄(30회) 또는 관리자 승인이 필요해요.`;
 }
 
 /** Formats a limit for the UI ("무제한" or "20회/일"). */

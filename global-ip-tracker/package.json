@@ -1,6 +1,6 @@
 {
   "name": "global-ip-tracker",
-  "version": "3.0.0",
+  "version": "3.1.0",
   "private": true,
   "description": "GLOBAL IP TRACKER v3 — ultra-precision (≤10 m) GPS tracking, city/dong reverse geocoding, IP intelligence, premium grants, promo codes, geofences and a passcode-protected admin console",
   "scripts": {

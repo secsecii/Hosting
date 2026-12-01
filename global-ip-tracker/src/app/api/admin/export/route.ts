@@ -72,7 +72,7 @@ export const GET = withApi("/api/admin/export", async (request: NextRequest) => 
   blocks.push(
     toCsv(["SECTION", "FIELD", "VALUE"], [
       ["META", "APP", "GLOBAL IP TRACKER"],
-      ["META", "VERSION", "3.0.0"],
+      ["META", "VERSION", "3.1.0"],
       ["META", "GENERATED_AT", generatedAt],
       ["META", "SCOPE", scope],
     ]),

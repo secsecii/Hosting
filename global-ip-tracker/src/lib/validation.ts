@@ -189,11 +189,33 @@ export const adminUserPatchSchema = z
     isVip: z.boolean().optional(),
     isVerified: z.boolean().optional(),
     adminNote: z.string().trim().max(500).optional(),
+    /** v3.1.0 — reset today's IP-tracking counter (usedToday → 0). */
+    resetUsage: z.boolean().optional(),
   })
   .strict()
   .refine((value) => !(typeof value.credits === "number" && typeof value.creditDelta === "number"), {
     message: "credits와 creditDelta는 동시에 보낼 수 없습니다.",
   });
+
+/** v3.1.0 — approve / approve-with-premium / reject one or many queue tickets. */
+export const adminQueueDecisionSchema = z
+  .object({
+    id: z.string().trim().min(3).max(32).optional(),
+    ids: z.array(z.string().trim().min(3).max(32)).max(200).optional(),
+    action: z.enum(["approve", "approve_premium", "reject"]),
+    note: z.string().trim().max(300).optional(),
+  })
+  .strict();
+
+export type AdminQueueDecisionInput = z.infer<typeof adminQueueDecisionSchema>;
+
+/** v3.1.0 — a visitor joins the waiting queue with the site passcode. */
+export const accessQueueSubmitSchema = z
+  .object({
+    code: z.string().trim().min(1).max(64),
+    label: z.string().trim().max(40).optional(),
+  })
+  .strict();
 
 export const adminLoginSchema = z
   .object({

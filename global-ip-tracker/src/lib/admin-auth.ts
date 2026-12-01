@@ -1,5 +1,5 @@
 /**
- * Admin authentication (v3.0.0).
+ * Admin authentication (v3.1.0).
  *
  * Two independent doors lead to the admin console:
  *   1. a signed-in account whose database role is ADMIN (Auth.js session), and
@@ -19,8 +19,9 @@ import { cookies } from "next/headers";
 import { ApiError } from "@/lib/api";
 import { prisma } from "@/lib/prisma";
 import { getSessionUser, type SessionUser } from "@/lib/session";
+import { ADMIN_COOKIE } from "@/lib/access-token";
 
-export const ADMIN_COOKIE = "gip_admin";
+export { ADMIN_COOKIE };
 export const ADMIN_MAX_AGE_SEC = 8 * 60 * 60; // 8 hours
 export const DEFAULT_ADMIN_PASSCODE = "20130320";
 export const PASSCODE_ADMIN_EMAIL = "passcode-admin@local";

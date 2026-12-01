@@ -1,6 +1,6 @@
-// GLOBAL IP TRACKER — Prisma schema (v3.0.0)
+// GLOBAL IP TRACKER — Prisma schema (v3.1.0)
 // PostgreSQL 14+ / 15+ / 16+ / 17+ / 18+
-//   npx prisma migrate dev --name v3_admin_passcode_premium_lookups
+//   npx prisma migrate dev --name v310_access_queue_daily_quota
 //   npm run db:seed
 
 generator client {
@@ -46,6 +46,13 @@ enum GeofenceEventType {
   EXIT
 }
 
+/// v3.1.0 — life cycle of a visitor waiting for admin approval.
+enum AccessQueueStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
 model User {
   id            String    @id @default(cuid())
   name          String?
@@ -61,8 +68,8 @@ model User {
   // --- v2 billing / entitlements -------------------------------------------
   plan          Plan      @default(FREE)
   credits       Int       @default(100)
-  /// 0 means unlimited (never used for FREE)
-  dailyLimit    Int       @default(20)
+  /// Daily IP lookups (v3.1.0: FREE 10 · PREMIUM 30). 0 = unlimited override.
+  dailyLimit    Int       @default(10)
   usedToday     Int       @default(0)
   /// UTC date (00:00) that usedToday belongs to; rolled over lazily.
   usageDate     DateTime?
@@ -438,4 +445,24 @@ model Waypoint {
 
   @@index([userId, createdAt])
   @@map("waypoints")
+}
+
+/// v3.1.0 — 접속 대기열. A visitor who entered the site passcode waits here until
+/// an admin approves (optionally with premium) or rejects the ticket. The ticket
+/// id is the human-readable `GIP-Q-XXXXXX` code shown on the waiting screen.
+model AccessQueueEntry {
+  id        String            @id @db.VarChar(32)
+  label     String?           @db.VarChar(40)
+  ip        String?           @db.VarChar(64)
+  userAgent String?           @db.VarChar(240)
+  status    AccessQueueStatus @default(PENDING)
+  /// Approve + grant premium: the visitor's daily IP quota becomes 30/day.
+  premium   Boolean           @default(false)
+  note      String?           @db.VarChar(300)
+  decidedBy String?           @db.VarChar(190)
+  decidedAt DateTime?
+  createdAt DateTime          @default(now())
+
+  @@index([status, createdAt])
+  @@map("access_queue_entries")
 }

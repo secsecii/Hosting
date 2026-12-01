@@ -11,7 +11,7 @@ import type { BillingStatusResponse, PlanId } from "@/types";
 
 const COMPARE_ROWS: { label: string; value: (plan: PlanId) => string }[] = [
   { label: "가입 보너스", value: (plan) => `${formatNumber(PLANS[plan].bonusCredits)} cr` },
-  { label: "일일 IP 조회", value: (plan) => formatLimit(PLANS[plan].dailyLimit) },
+  { label: "일일 IP 추적", value: (plan) => formatLimit(PLANS[plan].dailyLimit) },
   { label: "배치 분석", value: (plan) => `${PLANS[plan].batchLimit}개` },
   { label: "지오펜스", value: (plan) => formatLimit(PLANS[plan].geofenceLimit, "개") },
   { label: "웨이포인트", value: (plan) => formatLimit(PLANS[plan].waypointLimit, "개") },

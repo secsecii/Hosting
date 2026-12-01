@@ -1,5 +1,5 @@
 /**
- * Persistence for IP lookups (v3.0.0).
+ * Persistence for IP lookups (v3.1.0).
  *
  * The admin inspector and the dashboard timeline read this table. Logging is
  * best-effort: a database hiccup must never fail an otherwise good lookup.

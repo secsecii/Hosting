@@ -146,7 +146,8 @@ export const GET = withApi("/api/admin/users/[id]", async (_request: NextRequest
  * One endpoint for every per-account control:
  *   plan / premiumDays / premiumExpiresAt  → grant, upgrade, downgrade, revoke
  *   credits / creditDelta                  → ledgered balance changes
- *   dailyLimit, isSuspended, blocked, role, emailVerified
+ *   dailyLimit, resetUsage                 → daily IP quota (v3.1.0)
+ *   isSuspended, blocked, role, emailVerified
  *   isVip, isVerified, adminNote           → badges and private memo
  *
  * Every change is written to `AdminAuditLog` with a before/after snapshot.
@@ -223,6 +224,8 @@ export const PATCH = withApi("/api/admin/users/[id]", async (request: NextReques
       ...(typeof body.blocked === "boolean" ? { blocked: body.blocked } : {}),
       ...(typeof body.isSuspended === "boolean" ? { isSuspended: body.isSuspended } : {}),
       ...(typeof body.dailyLimit === "number" ? { dailyLimit: body.dailyLimit } : {}),
+      // v3.1.0 — let the admin reset today's IP-tracking counter ("한도 초기화").
+      ...(body.resetUsage === true ? { usedToday: 0, usageDate: new Date() } : {}),
       ...(typeof body.isVip === "boolean" ? { isVip: body.isVip } : {}),
       ...(typeof body.isVerified === "boolean" ? { isVerified: body.isVerified } : {}),
       ...(typeof body.adminNote === "string" ? { adminNote: body.adminNote || null } : {}),
@@ -244,6 +247,7 @@ export const PATCH = withApi("/api/admin/users/[id]", async (request: NextReques
     role: updated.role !== before.role ? { from: before.role, to: updated.role } : undefined,
     credits: creditsResult ? { from: before.credits, to: updated.credits } : undefined,
     dailyLimit: updated.dailyLimit !== before.dailyLimit ? { from: before.dailyLimit, to: updated.dailyLimit } : undefined,
+    usedToday: body.resetUsage === true ? { from: before.usedToday, to: 0 } : undefined,
     isSuspended: updated.isSuspended !== before.isSuspended ? { from: before.isSuspended, to: updated.isSuspended } : undefined,
     blocked: updated.blocked !== before.blocked ? { from: before.blocked, to: updated.blocked } : undefined,
     isVip: updated.isVip !== before.isVip ? { from: before.isVip, to: updated.isVip } : undefined,

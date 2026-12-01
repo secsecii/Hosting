@@ -1,272 +1,228 @@
 {
   "ok": true,
-  "passed": 52,
-  "total": 52,
+  "passed": 44,
+  "total": 44,
   "failed": [],
-  "downloads": [
-    "gip-batch-1796079633337.csv",
-    "gip-report-1796079633359.csv",
-    "gip-telemetry-2026-11-30T23-00-33-384Z.json"
-  ],
-  "fetchCalls": 6,
+  "ranAt": "2026-12-01T08:36:57.871Z",
+  "html": "../standalone-preview.html",
   "results": [
     {
-      "name": "entry lock screen visible on first visit",
+      "name": "entry gate visible before unlock",
       "ok": true,
-      "detail": "lock overlay visible"
+      "detail": ""
     },
     {
-      "name": "wrong passcode rejected",
+      "name": "queue gate hidden before unlock",
       "ok": true,
-      "detail": "접속 암호가 올바르지 않습니다."
+      "detail": ""
     },
     {
-      "name": "correct passcode (20130320) unlocks",
+      "name": "admin-only code is NOT accepted as the site code",
       "ok": true,
-      "detail": "gate hidden"
+      "detail": "gate still visible: true"
     },
     {
-      "name": "unlock state stored in sessionStorage",
+      "name": "wrong site code rejected",
       "ok": true,
-      "detail": "1"
+      "detail": ""
     },
     {
-      "name": "FREE plan badge",
+      "name": "site code enters the waiting queue (not the app)",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "queue ticket id issued",
+      "ok": true,
+      "detail": "GIP-Q-MRCE2V"
+    },
+    {
+      "name": "queue shows position",
+      "ok": true,
+      "detail": "1 / 1번째"
+    },
+    {
+      "name": "queue status is 대기 중",
+      "ok": true,
+      "detail": "대기 중"
+    },
+    {
+      "name": "queue shows requested time",
+      "ok": true,
+      "detail": "17시 36분 48초"
+    },
+    {
+      "name": "queue shows FREE quota 10회",
+      "ok": true,
+      "detail": "10회"
+    },
+    {
+      "name": "enter button disabled while pending",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin passcode form shown first",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "wrong admin passcode rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin passcode opens the console",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "access queue panel lists the waiting ticket",
+      "ok": true,
+      "detail": "티켓닉네임신청순번상태결정GIP-Q-MRCE2VKEYUM17시 36분 48초1번째대기 중수락프리미엄으로 수락거절수락 = 일일 IP 추적 10회 · 프리미엄으로 수락"
+    },
+    {
+      "name": "access queue badge counts pending",
+      "ok": true,
+      "detail": "1 대기"
+    },
+    {
+      "name": "queue row offers 수락 / 프리미엄 / 거절",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "approve button exists",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "visitor enters after admin approval",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "plain approval keeps FREE plan",
       "ok": true,
       "detail": "FREE PLAN"
     },
     {
-      "name": "starting credits 100",
+      "name": "header quota pill shows 0 / 10",
       "ok": true,
-      "detail": "100"
+      "detail": "0 / 10"
     },
     {
-      "name": "plan cards rendered (3)",
+      "name": "10 FREE lookups allowed",
       "ok": true,
-      "detail": "3"
+      "detail": "10 / 10"
     },
     {
-      "name": "pack cards rendered (3)",
+      "name": "11th FREE lookup blocked with the quota message",
       "ok": true,
-      "detail": "3"
+      "detail": "오늘 IP 추적 한도(10회)를 모두 사용했어요. 프리미엄(30회) 또는 관리자 승인이 필요해요."
     },
     {
-      "name": "DEMO GPS reaches ULTRA grade",
+      "name": "billDaily mirrors the limit",
       "ok": true,
-      "detail": "grade=SIMULATED"
+      "detail": "10/10"
     },
     {
-      "name": "ULTRA lock banner active",
+      "name": "LOCK brings the entry gate back",
       "ok": true,
-      "detail": "ULTRA LOCK · DEMO · ±6m"
+      "detail": ""
     },
     {
-      "name": "HDOP estimate shown",
+      "name": "second ticket issued",
       "ok": true,
-      "detail": "1.2"
+      "detail": "GIP-Q-W93VKY"
     },
     {
-      "name": "Kalman gain shown",
+      "name": "admin queue shows two tickets",
       "ok": true,
-      "detail": "0.20"
+      "detail": ""
     },
     {
-      "name": "signal bars shown",
+      "name": "premium approval enters the app",
       "ok": true,
-      "detail": "ULTRA 4/5"
+      "detail": ""
     },
     {
-      "name": "ultra 10m ring added to map",
+      "name": "premium approval grants PREMIUM+ plan",
       "ok": true,
-      "detail": "ring layer check via DOM drawing is stubbed"
+      "detail": "PREMIUM+ PLAN"
     },
     {
-      "name": "tracking metrics update",
+      "name": "quota pill now shows /30 · 프리미엄",
       "ok": true,
-      "detail": "fixes=22"
+      "detail": "10 / 30 · 프리미엄"
     },
     {
-      "name": "auto-follow lifts camera to Z19+",
+      "name": "lookup allowed again under premium",
       "ok": true,
-      "detail": "Z 19.4"
+      "detail": "RESULTRISK 20IP ADDRESS8.8.8.8LOCATION🇺🇸 Mountain View, California, United Sta"
     },
     {
-      "name": "Z21 preset applies",
+      "name": "premium usage counted 11 / 30",
       "ok": true,
-      "detail": "Z 21.0"
+      "detail": "11 / 30 · 프리미엄"
     },
     {
-      "name": "zoom out steps down one level",
+      "name": "rejected visitor is sent back to the entry gate",
       "ok": true,
-      "detail": "Z 20.0"
+      "detail": ""
     },
     {
-      "name": "topbar Z19+ button zooms",
+      "name": "rejection message shown",
       "ok": true,
-      "detail": "Z 19.4"
+      "detail": "관리자가 접속을 거절했습니다. 접속 암호를 다시 입력하세요."
     },
     {
-      "name": "geofence created",
+      "name": "rejected ticket recorded in admin list",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin quick-login box opens",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "wrong admin quick code rejected",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin quick login bypasses the queue",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin user table rendered",
+      "ok": true,
+      "detail": "6 rows"
+    },
+    {
+      "name": "admin daily limits follow 10/30",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "batch still runs",
+      "ok": true,
+      "detail": "ANALYZED3FAILED0LIMIT50PLANPREMIUM+IPLOCATION · 동ISP / ASNRISKFROM ME8.8.8.8수영구,"
+    },
+    {
+      "name": "geofence still created",
       "ok": true,
       "detail": "1"
     },
     {
-      "name": "geofence badge count",
+      "name": "admin export still works",
       "ok": true,
-      "detail": "1/3"
+      "detail": ""
     },
     {
-      "name": "geofence enter/exit logged while walking",
-      "ok": true,
-      "detail": "events=1"
-    },
-    {
-      "name": "third FREE geofence created",
-      "ok": true,
-      "detail": "3"
-    },
-    {
-      "name": "FREE geofence limit enforced (3)",
-      "ok": true,
-      "detail": "3"
-    },
-    {
-      "name": "geofence delete works",
-      "ok": true,
-      "detail": "2"
-    },
-    {
-      "name": "waypoint saved",
-      "ok": true,
-      "detail": "1"
-    },
-    {
-      "name": "waypoint badge",
-      "ok": true,
-      "detail": "1 SAVED"
-    },
-    {
-      "name": "batch count tracks input",
-      "ok": true,
-      "detail": "3 / 3 IP"
-    },
-    {
-      "name": "batch table rendered",
-      "ok": true,
-      "detail": "3"
-    },
-    {
-      "name": "batch distance matrix filled",
-      "ok": true,
-      "detail": "3"
-    },
-    {
-      "name": "batch pins on map",
-      "ok": true,
-      "detail": "3 PINS"
-    },
-    {
-      "name": "PRO upgrade applies",
-      "ok": true,
-      "detail": "PRO PLAN"
-    },
-    {
-      "name": "PRO bonus credits granted (+500)",
-      "ok": true,
-      "detail": "597"
-    },
-    {
-      "name": "PRO batch badge 15",
-      "ok": true,
-      "detail": "MAX 15"
-    },
-    {
-      "name": "plan cards mark current",
-      "ok": true,
-      "detail": "PRO"
-    },
-    {
-      "name": "credit pack purchase credits balance",
-      "ok": true,
-      "detail": "597 → 2247"
-    },
-    {
-      "name": "transaction history lists usage",
-      "ok": true,
-      "detail": "4"
-    },
-    {
-      "name": "PRO unlocks batch CSV export",
-      "ok": true,
-      "detail": "gip-batch-1796079633337.csv"
-    },
-    {
-      "name": "full report CSV export",
-      "ok": true,
-      "detail": "gip-batch-1796079633337.csv,gip-report-1796079633359.csv"
-    },
-    {
-      "name": "telemetry JSON export",
-      "ok": true,
-      "detail": "gip-batch-1796079633337.csv,gip-report-1796079633359.csv,gip-telemetry-2026-11-30T23-00-33-384Z.json"
-    },
-    {
-      "name": "admin denied before DEMO ADMIN MODE",
-      "ok": true,
-      "detail": "denied=none, body=none"
-    },
-    {
-      "name": "admin console opens",
-      "ok": true,
-      "detail": "block"
-    },
-    {
-      "name": "admin user table rows",
-      "ok": true,
-      "detail": "6"
-    },
-    {
-      "name": "admin stats cards",
-      "ok": true,
-      "detail": "4"
-    },
-    {
-      "name": "admin credit grant records audit log",
-      "ok": true,
-      "detail": "before=0 after=1"
-    },
-    {
-      "name": "admin plan change applies",
-      "ok": true,
-      "detail": "PREMIUM_PLUS"
-    },
-    {
-      "name": "admin suspend toggles account",
-      "ok": true,
-      "detail": "suspended badge present"
-    },
-    {
-      "name": "bulk credit grant produces audit entry",
-      "ok": true,
-      "detail": "4"
-    },
-    {
-      "name": "lock button re-locks the site",
-      "ok": true,
-      "detail": "gate visible"
-    },
-    {
-      "name": "lock clears session flag",
-      "ok": true,
-      "detail": "null"
-    },
-    {
-      "name": "re-unlock with passcode works",
-      "ok": true,
-      "detail": "gate hidden"
-    },
-    {
-      "name": "no uncaught page errors",
+      "name": "no plaintext site passcode in the HTML",
       "ok": true,
       "detail": ""
     }

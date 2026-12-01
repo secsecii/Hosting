@@ -3,7 +3,9 @@ import { ApiError } from "@/lib/api";
 import {
   CREDIT_COST_PER_LOOKUP,
   PLANS,
+  effectiveDailyLimit,
   planOf,
+  quotaBlockedMessage,
   type PlanId,
 } from "@/lib/plans";
 
@@ -16,7 +18,8 @@ import {
  *  • credits are debited with a ledger row (`CreditTransaction`) in one transaction;
  *  • a plan change sets the plan limits and books its one-off bonus.
  *
- * `dailyLimit === 0` means unlimited (PRO / PREMIUM+).
+ * Daily IP lookups follow v3.1.0: FREE 10, 프리미엄(PRO/PREMIUM+) 30. An admin can
+ * override the number per account; `0` still means unlimited for that override.
  */
 
 export type CreditReason = "SIGNUP_BONUS" | "PLAN_BONUS" | "PURCHASE" | "USAGE" | "ADMIN_GRANT" | "ADMIN_DEDUCT" | "REFUND";
@@ -82,7 +85,7 @@ export function snapshotOf(row: BillingUserRow): BillingSnapshot {
   const expired = isPremiumExpired(row);
   const plan = expired ? PLANS.FREE : planOf(row.plan);
   const usedToday = isSameUtcDay(row.usageDate) ? row.usedToday : 0;
-  const dailyLimit = expired ? plan.dailyLimit : row.dailyLimit;
+  const dailyLimit = effectiveDailyLimit(plan.id, expired ? PLANS.FREE.dailyLimit : row.dailyLimit);
   return {
     plan: plan.id,
     planName: plan.name,
@@ -179,14 +182,17 @@ export async function consumeLookups(userId: string, count: number): Promise<Con
     }
 
     // An elapsed premium grant falls back to the FREE allowance.
-    const effectiveLimit = isPremiumExpired(user) ? PLANS.FREE.dailyLimit : user.dailyLimit;
+    const effectiveLimit = effectiveDailyLimit(
+      isPremiumExpired(user) ? "FREE" : user.plan,
+      isPremiumExpired(user) ? PLANS.FREE.dailyLimit : user.dailyLimit,
+    );
     const usedToday = isSameUtcDay(user.usageDate) ? user.usedToday : 0;
     if (effectiveLimit > 0 && usedToday + count > effectiveLimit) {
-      throw new ApiError(
-        429,
-        `일일 조회 한도를 초과했습니다. (${usedToday}/${effectiveLimit})`,
-        "DAILY_LIMIT",
-      );
+      throw new ApiError(429, quotaBlockedMessage(effectiveLimit), "DAILY_LIMIT", {
+        dailyLimit: effectiveLimit,
+        usedToday,
+        requested: count,
+      });
     }
     if (user.credits < charge) {
       throw new ApiError(402, "크레딧이 부족합니다. 크레딧 센터에서 충전하세요.", "CREDIT_EXHAUSTED");

@@ -228,7 +228,9 @@ export default function SettingsClient() {
               <div className="flex justify-between">
                 <dt className="text-slate-500">오늘 조회</dt>
                 <dd className="font-mono text-slate-200">
-                  {me && me.dailyLimit === 0 ? `${me.usedToday} / ∞` : `${me?.usedToday ?? 0} / ${me?.dailyLimit ?? 0}`}
+                  {me && me.dailyLimit === 0
+                    ? `${me.usedToday} / ∞`
+                    : `오늘 IP 추적 ${me?.usedToday ?? 0} / ${me?.dailyLimit ?? 10}회`}
                 </dd>
               </div>
               <div className="flex justify-between gap-3">
@@ -275,7 +277,7 @@ export default function SettingsClient() {
                   <Badge tone={planOf(me?.plan).tone}>{planOf(me?.plan).name}</Badge>
                 </div>
                 <p className="mt-1.5 font-mono text-[12px] text-slate-200">
-                  {formatNumber(me?.credits ?? 0)} 크레딧 · 일일 {formatLimit(me?.dailyLimit ?? 20)} · 배치 {planOf(me?.plan).batchLimit}개
+                  {formatNumber(me?.credits ?? 0)} 크레딧 · 일일 IP 추적 {formatLimit(me?.dailyLimit ?? 10)} · 배치 {planOf(me?.plan).batchLimit}개
                 </p>
                 <div className="mt-2 flex flex-wrap gap-1.5">
                   <a href="/pricing" className="btn btn-sm">요금제 보기</a>

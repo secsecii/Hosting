@@ -19,6 +19,7 @@ import WaypointsPanel from "@/components/WaypointsPanel";
 import AnnouncementBanner from "@/components/AnnouncementBanner";
 import GeoHierarchyCard from "@/components/GeoHierarchyCard";
 import NetworkIntelPanel from "@/components/NetworkIntelPanel";
+import QuotaMeter from "@/components/QuotaMeter";
 import TrajectoryPanel from "@/components/TrajectoryPanel";
 import { Badge, CopyButton, EmptyState, ErrorNote, Panel, Spinner } from "@/components/ui";
 import { apiFetch, downloadJson, downloadText, fileStamp, formatNumber, riskTone } from "@/lib/client";
@@ -43,6 +44,7 @@ import { MAP_ZOOM, canExport, planOf } from "@/lib/plans";
 import type {
   BatchTarget,
   BillingStatusResponse,
+  DailyQuota,
   GeoHierarchy,
   GroupSummary,
   IpMeResponse,
@@ -230,6 +232,8 @@ export default function DashboardClient() {
     error: string | null;
   } | null>(null);
   const [playbackPoint, setPlaybackPoint] = useState<GeoPoint | null>(null);
+  /** v3.1.0 — 오늘 IP 추적 한도 (FREE 10 · 프리미엄 30). */
+  const [quota, setQuota] = useState<DailyQuota | null>(null);
 
   const loadBilling = useCallback(async () => {
     try {
@@ -649,6 +653,7 @@ export default function DashboardClient() {
           { timeoutMs: 12000 },
         );
         setAnalyzeResult(record);
+        if (record.quota) setQuota(record.quota);
         setTargetGeo(record.geo ?? null);
         setMapFocus("target");
         setMarkersVisible(true);
@@ -667,9 +672,11 @@ export default function DashboardClient() {
         setAnalyzeError(error instanceof Error ? error.message : "분석에 실패했습니다.");
       } finally {
         setAnalyzing(false);
+        // The header/HUD quota follows every lookup (or its 429 rejection).
+        void loadBilling();
       }
     },
-    [],
+    [loadBilling],
   );
 
   const analyzeForm = useCallback(
@@ -1205,6 +1212,11 @@ export default function DashboardClient() {
                   lockZoom={MAP_ZOOM.lockFollowZoom}
                   onMapPick={(point) => void pickOnMap(point)}
                 />
+
+                {/* v3.1.0 — daily IP quota HUD (FREE 10 · 프리미엄 30) */}
+                <div className="pointer-events-none absolute right-3 top-3 z-20 w-[200px]">
+                  <QuotaMeter variant="hud" value={quota ?? billing?.quota ?? null} />
+                </div>
 
                 {/* Precision telemetry HUD */}
                 <div className="pointer-events-none absolute bottom-3 left-3 right-3 z-20 flex flex-col gap-2 sm:left-3 sm:right-auto sm:max-w-[290px]">

@@ -85,7 +85,7 @@ export default function BatchPanel({
     if (!result) return;
     downloadJson(`gip-batch-${fileStamp()}.json`, {
       app: "GLOBAL IP TRACKER",
-      version: "3.0.0",
+      version: "3.1.0",
       generatedAt: new Date().toISOString(),
       plan: plan ?? "FREE",
       batch: result,

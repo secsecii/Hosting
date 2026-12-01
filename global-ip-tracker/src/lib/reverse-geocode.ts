@@ -1,7 +1,7 @@
 /**
  * Reverse geocoding with the full Korean administrative hierarchy.
  *
- * v3.0.0 resolves every analysed IP, every GPS fix shown in the inspector and
+ * v3.1.0 resolves every analysed IP, every GPS fix shown in the inspector and
  * every map click into:
  *   국가 · 시/도 · 시/군/구 · 동/읍/면/리 · 도로명/우편번호
  *

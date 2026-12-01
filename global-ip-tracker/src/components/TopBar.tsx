@@ -5,6 +5,7 @@ import { usePathname } from "next/navigation";
 import { signOut, useSession } from "next-auth/react";
 import { useEffect, useState } from "react";
 import { apiFetch } from "@/lib/client";
+import QuotaMeter from "@/components/QuotaMeter";
 
 const NAV = [
   { href: "/dashboard", label: "대시보드", code: "01" },
@@ -89,6 +90,10 @@ export default function TopBar() {
         </nav>
 
         <div className="ml-auto flex items-center gap-3">
+          {/* v3.1.0 — 오늘 IP 추적: N / 10회 (프리미엄 30회) */}
+          <div className="hidden lg:block">
+            <QuotaMeter variant="pill" />
+          </div>
           <div className="hidden items-center gap-2 font-mono text-[10px] tracking-[0.18em] text-slate-500 sm:flex">
             <span className="h-1.5 w-1.5 animate-pulse rounded-full bg-mint" />
             <span>SECURE LINK</span>

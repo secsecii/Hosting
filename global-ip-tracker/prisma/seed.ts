@@ -5,9 +5,9 @@ import crypto from "node:crypto";
 const prisma = new PrismaClient();
 
 const PLAN_LIMITS: Record<Plan, { credits: number; dailyLimit: number }> = {
-  FREE: { credits: 100, dailyLimit: 20 },
-  PRO: { credits: 500, dailyLimit: 0 },
-  PREMIUM_PLUS: { credits: 2_500, dailyLimit: 0 },
+  FREE: { credits: 100, dailyLimit: 10 },
+  PRO: { credits: 500, dailyLimit: 30 },
+  PREMIUM_PLUS: { credits: 2_500, dailyLimit: 30 },
 };
 
 function inviteCode(): string {
@@ -158,7 +158,7 @@ async function main() {
     });
   }
 
-  // v3.0.0 — built-in promo codes so code redemption works on a fresh install.
+  // v3.1.0 — built-in promo codes so code redemption works on a fresh install.
   const promos = [
     { code: "ADMIN2013", plan: "PREMIUM_PLUS" as const, credits: 1000, durationDays: 30, maxUses: 0, note: "관리자 배포 코드 · PREMIUM+ 30일 + 1,000 크레딧" },
     { code: "GIP2026", plan: "PRO" as const, credits: 500, durationDays: 30, maxUses: 0, note: "오픈 기념 코드 · PRO 30일 + 500 크레딧" },
@@ -168,7 +168,7 @@ async function main() {
     await prisma.promoCode.upsert({ where: { code: promo.code }, update: {}, create: promo });
   }
 
-  // v3.0.0 — one recorded lookup for the demo account so the admin inspector has data.
+  // v3.1.0 — one recorded lookup for the demo account so the admin inspector has data.
   const lookupExists = await prisma.lookupLog.findFirst({ where: { userId: demo.id, ip: "8.8.8.8" } });
   if (!lookupExists) {
     await prisma.lookupLog.create({
@@ -199,7 +199,7 @@ async function main() {
 
   // eslint-disable-next-line no-console
   console.info(`
-  Seed complete · v3.0.0 (plans · credits · geofence · premium · promo · lookups)
+  Seed complete · v3.1.0 (plans · credits · geofence · premium · promo · lookups)
   ────────────────────────────────────────────────
   ADMIN  admin@example.com / Admin1234!  PREMIUM_PLUS · ${PLAN_LIMITS.PREMIUM_PLUS.credits} cr
   DEMO   demo@example.com  / Demo1234!   FREE · ${PLAN_LIMITS.FREE.credits} cr

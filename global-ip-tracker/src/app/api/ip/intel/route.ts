@@ -5,6 +5,8 @@ import { withApi } from "@/lib/with-api";
 import { lookupIp, normalizePseudoIp } from "@/lib/ip";
 import { reverseDns, tcpLatency } from "@/lib/ip-intel";
 import { rateLimit } from "@/lib/rate-limit";
+import { resolveAccess } from "@/lib/access";
+import { consumeQuota, readQuota } from "@/lib/quota";
 import type { NetworkIntel } from "@/types";
 
 export const dynamic = "force-dynamic";
@@ -18,11 +20,21 @@ export const dynamic = "force-dynamic";
  *
  * No port scan and no attempt to reveal a visitor behind a VPN — one ordinary
  * connection, then stop.
+ *
+ * v3.1.0 quota: a plain panel load is a *detail view* of an IP that was already
+ * looked up, so it is not charged. `?mode=lookup` (the explicit 재측정 action)
+ * spends one daily IP lookup (FREE 10 · 프리미엄 30) and is refused at the limit.
+ * Every response carries the running quota.
  */
 export const GET = withApi("/api/ip/intel", async (request: NextRequest) => {
   const forwarded = request.headers.get("x-forwarded-for")?.split(",")[0]?.trim() ?? "local";
   const limit = rateLimit(`ip-intel:${forwarded}`, 20, 60_000);
   if (!limit.allowed) throw new ApiError(429, "요청이 너무 많습니다. 잠시 후 다시 시도하세요.", "RATE_LIMITED");
+
+  const access = await resolveAccess();
+  if (access.suspended) {
+    throw new ApiError(403, "정지된 계정입니다. 관리자에게 문의하세요.", "ACCOUNT_SUSPENDED");
+  }
 
   const url = new URL(request.url);
   const ip = normalizePseudoIp(url.searchParams.get("ip"));
@@ -33,6 +45,9 @@ export const GET = withApi("/api/ip/intel", async (request: NextRequest) => {
     reverseDns(ip),
     tcpLatency(ip),
   ]);
+
+  const quota =
+    url.searchParams.get("mode") === "lookup" ? await consumeQuota(access, 1) : await readQuota(access);
 
   const intel: NetworkIntel = {
     ip,
@@ -56,5 +71,5 @@ export const GET = withApi("/api/ip/intel", async (request: NextRequest) => {
       "역방향 DNS(PTR)와 443 포트 TCP 핸드셰이크 1회로 측정한 값입니다. 지연은 경로·혼잡에 따라 달라지며, VPN/프록시 판정은 공개 DB 신호 기반 휴리스틱입니다.",
   };
 
-  return ok({ intel, record });
+  return ok({ intel, record, quota });
 });

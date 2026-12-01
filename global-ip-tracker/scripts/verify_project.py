@@ -25,6 +25,8 @@ Node.js/PostgreSQL 없이도 프로젝트 구조와 소스 정합성을 검증�
 from __future__ import annotations
 
 import argparse
+import base64
+import hashlib
 import json
 import os
 import re
@@ -377,6 +379,10 @@ REQUIRED_ROUTES: dict[str, list[str]] = {
     "src/app/api/access-gate/route.ts": ["GET", "POST", "DELETE"],
     "src/app/api/admin/credits/route.ts": ["GET", "POST"],
     "src/app/api/admin/audit-logs/route.ts": ["GET"],
+    # v3.1.0 — 접속 대기열 · 관리자 수락 · 일일 IP 추적 쿼터
+    "src/app/api/access-queue/route.ts": ["GET", "POST", "DELETE"],
+    "src/app/api/admin/access-queue/route.ts": ["GET", "POST"],
+    "src/app/api/ip/quota/route.ts": ["GET"],
 }
 
 REQUIRED_MODELS = {
@@ -729,13 +735,13 @@ def check_version_and_preview_sync(report: Report) -> None:
     """package.json, settings catalogue and the two preview copies must agree."""
     package = json.loads((ROOT / "package.json").read_text(encoding="utf-8"))
     version = package.get("version")
-    report.add("버전 3.0.0", version == "3.0.0", f"package.json version={version}")
+    report.add("버전 3.1.0", version == "3.1.0", f"package.json version={version}")
 
     settings_src = (ROOT / "src/lib/settings.ts").read_text(encoding="utf-8")
     report.add(
         "설정 버전",
-        'version: "3.0.0"' in settings_src,
-        "DEFAULT_SETTINGS.version=3.0.0" if 'version: "3.0.0"' in settings_src else "settings.ts 버전 미갱신",
+        'version: "3.1.0"' in settings_src,
+        "DEFAULT_SETTINGS.version=3.1.0" if 'version: "3.1.0"' in settings_src else "settings.ts 버전 미갱신",
     )
 
     root_preview = (ROOT / "standalone-preview.html").read_text(encoding="utf-8")
@@ -752,8 +758,8 @@ def check_version_and_preview_sync(report: Report) -> None:
 
     report.add(
         "미리보기 버전 표기",
-        "v3.0.0" in root_preview,
-        "v3.0.0 표기 확인" if "v3.0.0" in root_preview else "v3.0.0 표기 없음",
+        "v3.1.0" in root_preview,
+        "v3.1.0 표기 확인" if "v3.1.0" in root_preview else "v3.1.0 표기 없음",
     )
 
 
@@ -761,9 +767,9 @@ def check_billing_engine(report: Report) -> None:
     """Plan catalogue + billing engine + API guard wiring."""
     plans = (ROOT / "src/lib/plans.ts").read_text(encoding="utf-8")
     required_plans = {
-        "FREE": ["dailyLimit: 20", "batchLimit: 3", "startingCredits: 100"],
-        "PRO": ["bonusCredits: 500", "batchLimit: 15", "dailyLimit: 0"],
-        "PREMIUM_PLUS": ["bonusCredits: 2_500", "batchLimit: 50", "geofenceLimit: 0"],
+        "FREE": ["dailyLimit: 10", "batchLimit: 3", "startingCredits: 100"],
+        "PRO": ["bonusCredits: 500", "batchLimit: 15", "dailyLimit: 30"],
+        "PREMIUM_PLUS": ["bonusCredits: 2_500", "batchLimit: 50", "dailyLimit: 30"],
     }
     problems = []
     for name, tokens in required_plans.items():
@@ -795,7 +801,7 @@ def check_billing_engine(report: Report) -> None:
     report.add("플랜 보너스 중복 방지", bonus_guard, "플랜별 1회 지급 가드" if bonus_guard else "보너스 파밍 가드 없음")
 
     batch = (ROOT / "src/app/api/ip/batch/route.ts").read_text(encoding="utf-8")
-    batch_tokens = ["batchLimit", "consumeLookups", "haversineMeters", "CONCURRENCY", "BATCH_BUDGET_MS"]
+    batch_tokens = ["batchLimit", "consumeQuota", "haversineMeters", "CONCURRENCY", "BATCH_BUDGET_MS"]
     missing_batch = [token for token in batch_tokens if token not in batch]
     report.add(
         "배치 분석 API",
@@ -919,34 +925,71 @@ def check_v2_precision(report: Report) -> None:
 
 
 def check_access_gate(report: Report) -> None:
-    """Site entry passcode (default 20130320) on the server, UI and static preview."""
+    """Site entry passcode (v3.1.0) on the server, UI and static preview.
+
+    The expected passcode is never written here in plaintext: the configured
+    default is hashed and compared with the digest of the product passcode.
+    """
     site = (ROOT / "src/lib/site-access.ts").read_text(encoding="utf-8")
+    match = re.search(r'DEFAULT_ACCESS_CODE_B64 = "([^"]+)"', site)
+    configured = ""
+    if match:
+        try:
+            configured = base64.b64decode(match.group(1)).decode("utf-8")
+        except Exception:  # noqa: BLE001
+            configured = ""
+    digest = hashlib.sha256(configured.encode("utf-8")).hexdigest() if configured else ""
     server_ok = (
-        'DEFAULT_ACCESS_CODE = "20130320"' in site
+        digest == V310_SITE_CODE_SHA256
         and "SITE_ACCESS_CODE" in site
         and "isValidAccessCode" in site
     )
-    report.add("진입 암호 서버 검증", server_ok, "기본 20130320 · env 재정의" if server_ok else "암호 검증 로직 누락")
+    report.add(
+        "진입 암호 서버 검증",
+        server_ok,
+        "v3.1.0 접속코드(환경변수 재정의) · SHA-256 일치" if server_ok else "접속 암호 불일치 또는 검증 로직 누락",
+    )
 
     token = (ROOT / "src/lib/access-token.ts").read_text(encoding="utf-8")
     token_ok = all(key in token for key in ("ACCESS_COOKIE", "HMAC", "SHA-256", "verifyAccessToken", "exp"))
     report.add("서명 쿠키 토큰", token_ok, "HMAC 서명·만료 검증" if token_ok else "토큰 서명 로직 누락")
 
     route = (ROOT / "src/app/api/access-gate/route.ts").read_text(encoding="utf-8")
-    route_ok = all(key in route for key in ("isValidAccessCode", "httpOnly: true", "INVALID_ACCESS_CODE", "DELETE"))
-    report.add("진입 암호 API", route_ok, "401 거부 · HttpOnly 쿠키 · 잠금 해제" if route_ok else "API 검증/쿠키 누락")
+    route_ok = all(
+        key in route
+        for key in ("isValidAccessCode", "INVALID_ACCESS_CODE", "queueRequired", "DELETE")
+    )
+    report.add(
+        "진입 암호 API (대기열 전환)",
+        route_ok,
+        "암호 통과 → 대기열 등록 · 잠금 해제" if route_ok else "API 검증/대기열 전환 누락",
+    )
 
     middleware = (ROOT / "src/middleware.ts").read_text(encoding="utf-8")
-    middleware_ok = '"/unlock"' in middleware and "verifyAccessToken" in middleware and "matcher" in middleware
-    report.add("미들웨어 페이지 잠금", middleware_ok, "/unlock 리다이렉트" if middleware_ok else "미들웨어 잠금 누락")
+    middleware_ok = all(
+        key in middleware
+        for key in ('"/unlock"', "verifyAccessToken", "verifyApprovalToken", "verifyAdminToken", "matcher")
+    )
+    report.add(
+        "미들웨어 페이지 잠금",
+        middleware_ok,
+        "/unlock 리다이렉트 · 승인/관리자 통과" if middleware_ok else "미들웨어 잠금/승인 통과 누락",
+    )
 
     unlock = (ROOT / "src/components/UnlockClient.tsx").read_text(encoding="utf-8")
-    unlock_ok = "/api/access-gate" in unlock and "type=\"password\"" in unlock
-    report.add("잠금 해제 화면", unlock_ok, "암호 입력 · 검증 API 호출" if unlock_ok else "잠금 화면 미완성")
+    unlock_ok = all(
+        key in unlock
+        for key in ("/api/access-gate", "/api/access-queue", "접속 대기열", "관리자 바로 로그인 (20130320)", "POLL_MS")
+    )
+    report.add(
+        "잠금 해제 · 대기열 화면",
+        unlock_ok,
+        "암호 입력 → 대기열 폴링 · 관리자 바로 로그인" if unlock_ok else "대기열 화면 미완성",
+    )
 
     preview = (ROOT / "standalone-preview.html").read_text(encoding="utf-8")
     preview_ok = (
-        "b3d4a0e63af39289b29802fe9414a681ace15835a1a06db71ca4462bbe698134" in preview
+        V310_SITE_CODE_SHA256 in preview
         and "gip:access:unlocked" in preview
         and "sessionStorage" in preview
         and 'id="accessGate"' in preview
@@ -991,6 +1034,139 @@ def check_preview(report: Report) -> None:
         public_copy.is_file(),
         "public/standalone-preview.html" if public_copy.is_file() else "사본 없음 (/standalone-preview.html 미제공)",
         level="warning",
+    )
+
+
+
+
+# ---------------------------------------------------------------------------
+# v3.1.0 — 접속코드 · 대기열 · 관리자 수락 · 일일 IP 추적 10/30
+# ---------------------------------------------------------------------------
+V310_SITE_CODE_SHA256 = "aec5eed692655a991f9c8dfc9578495831fd4c988ad2a64931bff85ae596d783"
+
+
+def check_v31_features(report: Report) -> None:
+    """Waiting queue, admin approval, premium approval and the 10/30 daily quota."""
+
+    # 1) queue engine ------------------------------------------------------
+    queue_lib = (ROOT / "src/lib/access-queue.ts").read_text(encoding="utf-8")
+    queue_tokens = ["submitQueueEntry", "getQueueEntry", "listQueueEntries", "decideQueueEntry", "approve_premium", "gipQueue"]
+    missing = [token for token in queue_tokens if token not in queue_lib]
+    report.add("대기열 저장소", not missing, "티켓 생성 · 조회 · 결정 · 메모리 폴백" if not missing else f"누락: {', '.join(missing)}")
+
+    schema = (ROOT / "prisma/schema.prisma").read_text(encoding="utf-8")
+    model_ok = "model AccessQueueEntry" in schema and "enum AccessQueueStatus" in schema and "access_queue_entries" in schema
+    report.add("Prisma 대기열 모델", model_ok, "AccessQueueEntry · AccessQueueStatus" if model_ok else "스키마 모델 누락")
+
+    # 2) queue APIs --------------------------------------------------------
+    public_queue = (ROOT / "src/app/api/access-queue/route.ts").read_text(encoding="utf-8")
+    public_ok = all(
+        token in public_queue
+        for token in ("isValidAccessCode", "submitQueueEntry", "getQueueEntry", "signApprovalToken", "APPROVED_COOKIE")
+    )
+    report.add("대기열 API", public_ok, "암호 검증 → 티켓 · 승인 쿠키 발급" if public_ok else "대기열 API 누락")
+
+    admin_queue = (ROOT / "src/app/api/admin/access-queue/route.ts").read_text(encoding="utf-8")
+    admin_ok = all(
+        token in admin_queue
+        for token in ("requireAdminAccess", "decideQueueEntry", "approve_premium", "reject", "writeAuditLog")
+    )
+    report.add("관리자 대기열 API", admin_ok, "수락 · 프리미엄 수락 · 거절 + 감사 로그" if admin_ok else "관리자 대기열 API 누락")
+
+    token_lib = (ROOT / "src/lib/access-token.ts").read_text(encoding="utf-8")
+    approval_ok = all(
+        token in token_lib for token in ("APPROVED_COOKIE", "signApprovalToken", "verifyApprovalToken", "premium")
+    )
+    report.add("승인 토큰", approval_ok, "HMAC 승인 토큰(프리미엄 플래그 포함)" if approval_ok else "승인 토큰 누락")
+
+    # 3) admin UI ----------------------------------------------------------
+    admin_panel = (ROOT / "src/components/AccessQueuePanel.tsx").read_text(encoding="utf-8")
+    panel_ok = all(token in admin_panel for token in ("수락", "프리미엄으로 수락", "거절", "전체 수락"))
+    report.add("관리자 대기열 화면", panel_ok, "수락 · 프리미엄 · 거절 · 전체 수락" if panel_ok else "대기열 화면 버튼 누락")
+
+    admin_client = (ROOT / "src/components/AdminClient.tsx").read_text(encoding="utf-8")
+    client_ok = "AccessQueuePanel" in admin_client and "queue" in admin_client and "접속 대기열" in admin_client
+    report.add("관리자 탭 연결", client_ok, "접속 대기열 탭" if client_ok else "관리자 탭 미연결")
+
+    # 4) daily quota -------------------------------------------------------
+    quota_lib = (ROOT / "src/lib/quota.ts").read_text(encoding="utf-8")
+    quota_tokens = ["consumeQuota", "readQuota", "DAILY_LIMIT", "visitorUsedToday", "quotaBlockedMessage"]
+    missing_quota = [token for token in quota_tokens if token not in quota_lib]
+    report.add("일일 쿼터 엔진", not missing_quota, "FREE 10 · 프리미엄 30 차감/차단" if not missing_quota else f"누락: {', '.join(missing_quota)}")
+
+    plans = (ROOT / "src/lib/plans.ts").read_text(encoding="utf-8")
+    limits_ok = all(
+        token in plans for token in ("DAILY_IP_QUOTA", "FREE: 10", "PREMIUM: 30", "quotaLabel", "quotaBlockedMessage")
+    )
+    report.add("일일 한도 상수", limits_ok, "10 / 30 · HUD 문구 · 차단 문구" if limits_ok else "일일 한도 상수 누락")
+
+    analyze = (ROOT / "src/app/api/ip/analyze/route.ts").read_text(encoding="utf-8")
+    intel = (ROOT / "src/app/api/ip/intel/route.ts").read_text(encoding="utf-8")
+    batch = (ROOT / "src/app/api/ip/batch/route.ts").read_text(encoding="utf-8")
+    enforced = all("consumeQuota" in source for source in (analyze, intel, batch))
+    report.add("조회 API 쿼터 적용", enforced, "analyze · intel · batch" if enforced else "일부 조회 API 미적용")
+
+    billing_status = (ROOT / "src/app/api/billing/status/route.ts").read_text(encoding="utf-8")
+    report.add(
+        "요금제 API 쿼터 노출",
+        "quota" in billing_status and "quotaLabel" in billing_status,
+        "billing/status.quota" if "quota" in billing_status else "quota 미노출",
+    )
+
+    header = (ROOT / "src/components/TopBar.tsx").read_text(encoding="utf-8")
+    hud = (ROOT / "src/components/DashboardClient.tsx").read_text(encoding="utf-8")
+    display_ok = "QuotaMeter" in header and "QuotaMeter" in hud
+    report.add("헤더 · HUD 쿼터 표시", display_ok, "오늘 IP 추적 N / 10회" if display_ok else "쿼터 표시 누락")
+
+    # 5) static preview ----------------------------------------------------
+    preview = (ROOT / "standalone-preview.html").read_text(encoding="utf-8")
+    preview_tokens = [
+        'id="queueGate"',
+        'id="adminQueueBody"',
+        "gip:standalone:queue:v1",
+        "joinQueue",
+        "decideQueueTicket",
+        "프리미엄으로 수락",
+        "BroadcastChannel",
+        "DAILY_IP_QUOTA",
+        "를 모두 사용했어요. 프리미엄(30회) 또는 관리자 승인이 필요해요",
+        "관리자 바로 로그인 (20130320)",
+    ]
+    missing_preview = [token for token in preview_tokens if token not in preview]
+    report.add(
+        "미리보기 대기열 · 쿼터",
+        not missing_preview,
+        "대기열 게이트 · 관리자 수락 · 10/30 · 관리자 바로 로그인"
+        if not missing_preview
+        else f"누락: {', '.join(missing_preview)}",
+    )
+
+    preview_30 = "dailyLimit: 30" in preview and "dailyLimit: 10" in preview
+    report.add("미리보기 플랜 한도", preview_30, "FREE 10 · PRO/PREMIUM+ 30" if preview_30 else "미리보기 플랜 한도 미갱신")
+
+    # 6) security hygiene: no plaintext passcodes in public documents ------
+    plain_codes = [
+        base64.b64decode("MjAxMzAzMjBzZWNfZWk=").decode("utf-8"),
+        base64.b64decode("MjAxMzAzMjA=").decode("utf-8"),
+    ]
+    leaks: list[str] = []
+    for relative in ("README.md", "deploy-gip/README.md", "standalone-preview.html", "public/standalone-preview.html"):
+        path = ROOT / relative if not relative.startswith("deploy-gip") else ROOT.parent / relative
+        if not path.is_file():
+            continue
+        text = path.read_text(encoding="utf-8", errors="ignore")
+        # The unlock screens legitimately label the admin shortcut; READMEs may not
+        # contain either passcode at all.
+        if relative.endswith("README.md"):
+            if any(code in text for code in plain_codes):
+                leaks.append(relative)
+        else:
+            if plain_codes[0] in text:
+                leaks.append(relative + " (site code)")
+    report.add(
+        "공개 문서 비밀번호 비노출",
+        not leaks,
+        "README·미리보기에 평문 접속코드 없음" if not leaks else f"평문 노출: {', '.join(leaks)}",
     )
 
 
@@ -1163,6 +1339,8 @@ def run(strict: bool = False) -> tuple[Report, int]:
     check_access_gate(report)
     # v3.0.0
     check_v3_features(report)
+    # v3.1.0
+    check_v31_features(report)
 
     exit_code = 0
     if report.errors:

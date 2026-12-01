@@ -1,6 +1,6 @@
 export const DEFAULT_SETTINGS = {
   appName: "GLOBAL IP TRACKER",
-  version: "3.0.0",
+  version: "3.1.0",
   map: {
     defaultStyle: "dark",
     styles: ["dark", "light", "satellite"],
@@ -31,6 +31,10 @@ export const DEFAULT_SETTINGS = {
     adminConsole: true,
     ageGate: true,
     ultraPrecision: true,
+    // v3.1.0
+    accessQueue: true,
+    accessCodeGate: true,
+    dailyIpQuota: true,
   },
 } as const;
 

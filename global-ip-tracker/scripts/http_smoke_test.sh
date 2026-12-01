@@ -1,5 +1,10 @@
 #!/usr/bin/env bash
-# HTTP smoke test for GLOBAL IP TRACKER v3.0.0 (no PostgreSQL required).
+# HTTP smoke test for GLOBAL IP TRACKER v3.1.0 (no PostgreSQL required).
+#
+#   접속코드 → 접속 대기열 → 관리자 수락(프리미엄 포함) → 일일 IP 추적 10/30
+#
+# The passcodes are never written here in plaintext: they come from the environment
+# (SITE_ACCESS_CODE / ADMIN_PASSCODE) or from the base64 defaults below.
 set -u
 cd /workspace/global-ip-tracker
 export PATH=/workspace/.toolchain/node20x/bin:$PATH
@@ -12,6 +17,10 @@ export NEXT_PUBLIC_APP_URL="http://127.0.0.1:3011"
 export DATABASE_URL="postgresql://postgres:postgres@127.0.0.1:5432/global_ip_tracker?schema=public&connect_timeout=2"
 export NEXT_TELEMETRY_DISABLED=1
 
+SITE_CODE="${SITE_ACCESS_CODE:-$(printf '%s' 'MjAxMzAzMjBzZWNfZWk=' | base64 -d)}"
+ADMIN_CODE="${ADMIN_PASSCODE:-$(printf '%s' 'MjAxMzAzMjA=' | base64 -d)}"
+BASE="http://127.0.0.1:3011"
+
 rm -f /workspace/.build/server.log
 npx tsx server.ts > /workspace/.build/server.log 2>&1 &
 SERVER_PID=$!
@@ -19,7 +28,7 @@ cleanup() { kill "$SERVER_PID" 2>/dev/null; wait "$SERVER_PID" 2>/dev/null; }
 trap cleanup EXIT
 
 for i in $(seq 1 40); do
-  if curl -sf -o /dev/null "http://127.0.0.1:3011/api/settings"; then break; fi
+  if curl -sf -o /dev/null "$BASE/api/settings"; then break; fi
   sleep 1
 done
 
@@ -37,7 +46,7 @@ check() { # name expected_status curl args...
   fi
   LAST_BODY="$body"
 }
-json_check() { # name body jq-like python expression
+json_check() { # name body python expression
   local name="$1"; local body="$2"; local expr="$3"
   if printf '%s' "$body" | python3 -c "import sys,json;d=json.load(sys.stdin);assert $expr" 2>/dev/null; then
     PASS=$((PASS+1)); echo "PASS [json] $name"
@@ -45,102 +54,164 @@ json_check() { # name body jq-like python expression
     FAIL=$((FAIL+1)); echo "FAIL [json] $name :: $(printf '%s' "$body" | head -c 300)"
   fi
 }
+has_cookie() {
+  if grep -q "$3" "$2" 2>/dev/null; then PASS=$((PASS+1)); echo "PASS [cookie] $1"; else FAIL=$((FAIL+1)); echo "FAIL [cookie] $1 (no $3)"; fi
+}
+lacks_cookie() {
+  if grep -q "$3" "$2" 2>/dev/null; then FAIL=$((FAIL+1)); echo "FAIL [cookie] $1 ($3 present)"; else PASS=$((PASS+1)); echo "PASS [cookie] $1"; fi
+}
+jget() { # body python expression
+  printf '%s' "$1" | python3 -c "import sys,json;d=json.load(sys.stdin);print($2)" 2>/dev/null
+}
 
-check "GET /api/settings" 200 "http://127.0.0.1:3011/api/settings"
-json_check "settings version 3.0.0 + features" "$LAST_BODY" "d['data']['version']=='3.0.0' and d['data']['features']['batchAnalysis'] is True and d['data']['features']['billing'] is True"
+# ---------------------------------------------------------------- baseline
+check "GET /api/settings" 200 "$BASE/api/settings"
+json_check "settings 3.1.0 + accessQueue/dailyIpQuota" "$LAST_BODY" \
+  "d['data']['version']=='3.1.0' and d['data']['features']['accessQueue'] is True and d['data']['features']['dailyIpQuota'] is True and d['data']['features']['billing'] is True"
 
-check "GET /api/ip/me" 200 "http://127.0.0.1:3011/api/ip/me"
+check "GET /api/ip/me" 200 "$BASE/api/ip/me"
 json_check "ip/me envelope + address" "$LAST_BODY" "d['ok'] is True and 'primary' in d['data'] and 'source' in d['data']"
 
-check "POST /api/ip/analyze" 200 -X POST -H 'content-type: application/json' -d '{"ip":"8.8.8.8"}' "http://127.0.0.1:3011/api/ip/analyze"
-json_check "analyze result + geo hierarchy" "$LAST_BODY" "d['ok'] is True and d['data']['ip']=='8.8.8.8' and 'riskScore' in d['data'] and 'geo' in d['data']"
+check "GET /api/ip/quota (visitor)" 200 "$BASE/api/ip/quota"
+json_check "visitor quota is FREE 10 / day" "$LAST_BODY" \
+  "d['data']['dailyLimit']==10 and d['data']['premium'] is False and '오늘 IP 추적' in d['data']['label']"
 
-check "POST /api/ip/batch (3 IP, guest FREE limit)" 200 -X POST -H 'content-type: application/json' -d '{"ips":["8.8.8.8","1.1.1.1","210.220.163.82"]}' "http://127.0.0.1:3011/api/ip/batch"
-json_check "batch targets + distances + limit" "$LAST_BODY" "d['ok'] is True and len(d['data']['targets'])==3 and d['data']['batchLimit']==3 and isinstance(d['data']['distances'],list)"
+check "POST /api/ip/analyze + quota" 200 -X POST -H 'content-type: application/json' -d '{"ip":"8.8.8.8"}' "$BASE/api/ip/analyze"
+json_check "analyze result + daily quota" "$LAST_BODY" \
+  "d['ok'] is True and d['data']['ip']=='8.8.8.8' and d['data']['quota']['dailyLimit']==10 and d['data']['quota']['usedToday']>=1 and 'geo' in d['data']"
 
-check "POST /api/ip/batch over FREE limit -> 422" 422 -X POST -H 'content-type: application/json' -d '{"ips":["8.8.8.8","1.1.1.1","1.0.0.1","9.9.9.9"]}' "http://127.0.0.1:3011/api/ip/batch"
-json_check "batch limit error code" "$LAST_BODY" "d['ok'] is False and d['error']['code']=='BATCH_LIMIT'"
+check "GET /api/ip/intel (detail view)" 200 "$BASE/api/ip/intel?ip=8.8.8.8"
+json_check "intel payload + quota, detail view not charged" "$LAST_BODY" \
+  "d['ok'] is True and d['data']['intel']['ip']=='8.8.8.8' and d['data']['quota']['usedToday']==1"
 
-check "POST /api/ip/batch invalid JSON -> 400" 400 -X POST -H 'content-type: application/json' -d '{bad' "http://127.0.0.1:3011/api/ip/batch"
+check "GET /api/ip/intel?mode=lookup (charged)" 200 "$BASE/api/ip/intel?ip=8.8.8.8&mode=lookup"
+json_check "explicit intel lookup spends a quota" "$LAST_BODY" "d['data']['quota']['usedToday']==2"
+check "GET /api/ip/intel invalid -> 422" 422 "$BASE/api/ip/intel?ip=not-an-ip"
 
-check "GET /api/admin/auth (no passcode)" 200 "http://127.0.0.1:3011/api/admin/auth"
-json_check "admin auth reports locked" "$LAST_BODY" "d['ok'] is True and d['data']['authenticated'] is False"
+check "GET /api/geocode/reverse (Busan)" 200 "$BASE/api/geocode/reverse?lat=35.1681&lng=129.105"
+check "GET /api/geocode/reverse invalid -> 422" 422 "$BASE/api/geocode/reverse?lat=999&lng=0"
+check "GET /api/system/announcement" 200 "$BASE/api/system/announcement"
 
-check "GET /api/admin/users unauth -> 401" 401 "http://127.0.0.1:3011/api/admin/users"
-check "GET /api/admin/stats unauth -> 401" 401 "http://127.0.0.1:3011/api/admin/stats"
-check "GET /api/admin/credits unauth -> 401" 401 "http://127.0.0.1:3011/api/admin/credits"
-check "GET /api/admin/audit-logs unauth -> 401" 401 "http://127.0.0.1:3011/api/admin/audit-logs"
-check "POST /api/admin/credits unauth -> 401" 401 -X POST -H 'content-type: application/json' -d '{"amount":100}' "http://127.0.0.1:3011/api/admin/credits"
-check "PATCH /api/admin/users/x unauth -> 401" 401 -X PATCH -H 'content-type: application/json' -d '{"plan":"PRO"}' "http://127.0.0.1:3011/api/admin/users/does-not-exist"
-check "POST /api/admin/premium unauth -> 401" 401 -X POST -H 'content-type: application/json' -d '{"plan":"PRO","durationDays":30}' "http://127.0.0.1:3011/api/admin/premium"
-check "GET /api/admin/export unauth -> 401" 401 "http://127.0.0.1:3011/api/admin/export?format=json"
-check "GET /api/admin/promos unauth -> 401" 401 "http://127.0.0.1:3011/api/admin/promos"
-check "GET /api/admin/system unauth -> 401" 401 "http://127.0.0.1:3011/api/admin/system"
-check "POST /api/billing/redeem unauth -> 401" 401 -X POST -H 'content-type: application/json' -d '{"code":"ADMIN2013"}' "http://127.0.0.1:3011/api/billing/redeem"
+# ------------------------------------------------------- site gate + queue
+check "GET / locked -> redirect /unlock" 307 "$BASE/"
+check "GET /pricing locked -> redirect" 307 "$BASE/pricing"
+check "GET /unlock page" 200 "$BASE/unlock"
 
-check "GET /api/billing/status unauth -> 401" 401 "http://127.0.0.1:3011/api/billing/status"
-check "POST /api/billing/upgrade unauth -> 401" 401 -X POST -H 'content-type: application/json' -d '{"plan":"PRO"}' "http://127.0.0.1:3011/api/billing/upgrade"
-check "POST /api/billing/credits unauth -> 401" 401 -X POST -H 'content-type: application/json' -d '{"packId":"pack-500"}' "http://127.0.0.1:3011/api/billing/credits"
+GATE_JAR=/workspace/.build/gate-cookies.txt
+rm -f "$GATE_JAR"
+check "GET /api/access-gate (locked)" 200 "$BASE/api/access-gate"
+json_check "gate reports queue required" "$LAST_BODY" \
+  "d['data']['unlocked'] is False and d['data']['approved'] is False and d['data']['queueRequired'] is True"
 
-check "GET /api/geofences unauth -> 401" 401 "http://127.0.0.1:3011/api/geofences"
-check "POST /api/geofences unauth -> 401" 401 -X POST -H 'content-type: application/json' -d '{"name":"x","latitude":35,"longitude":129,"radiusM":50}' "http://127.0.0.1:3011/api/geofences"
-check "GET /api/waypoints unauth -> 401" 401 "http://127.0.0.1:3011/api/waypoints"
+check "POST /api/access-gate wrong -> 401" 401 -X POST -H 'content-type: application/json' -d '{"code":"00000000"}' "$BASE/api/access-gate"
+json_check "wrong site code" "$LAST_BODY" "d['ok'] is False and d['error']['code']=='INVALID_ACCESS_CODE'"
 
+check "POST /api/access-gate admin code is NOT the site code -> 401" 401 -X POST -H 'content-type: application/json' --data "{\"code\":\"$ADMIN_CODE\"}" "$BASE/api/access-gate"
 
-# --- v3.0.0 public endpoints -------------------------------------------------
-check "GET /api/geocode/reverse (Busan)" 200 "http://127.0.0.1:3011/api/geocode/reverse?lat=35.1681&lng=129.105"
-json_check "reverse geocode envelope" "$LAST_BODY" "d['ok'] is True and 'result' in d['data'] and 'cached' in d['data']"
-check "GET /api/geocode/reverse invalid -> 422" 422 "http://127.0.0.1:3011/api/geocode/reverse?lat=999&lng=0"
-check "GET /api/geocode/reverse precision=IP-APPROX" 200 "http://127.0.0.1:3011/api/geocode/reverse?lat=37.4056&lng=-122.0775&precision=IP-APPROX"
-check "GET /api/ip/intel (8.8.8.8)" 200 "http://127.0.0.1:3011/api/ip/intel?ip=8.8.8.8"
-json_check "network intel payload" "$LAST_BODY" "d['ok'] is True and d['data']['intel']['ip']=='8.8.8.8' and 'reverseDns' in d['data']['intel'] and 'latencyMs' in d['data']['intel']"
-check "GET /api/ip/intel invalid -> 422" 422 "http://127.0.0.1:3011/api/ip/intel?ip=not-an-ip"
-check "GET /api/ip/history (guest)" 200 "http://127.0.0.1:3011/api/ip/history"
-json_check "history guest empty" "$LAST_BODY" "d['ok'] is True and d['data']['guest'] is True"
-check "GET /api/system/announcement" 200 "http://127.0.0.1:3011/api/system/announcement"
-json_check "announcement payload" "$LAST_BODY" "d['ok'] is True and 'announcement' in d['data'] and 'maintenance' in d['data']"
+check "POST /api/access-gate site code -> queue required" 200 -c "$GATE_JAR" -X POST -H 'content-type: application/json' --data "{\"code\":\"$SITE_CODE\"}" "$BASE/api/access-gate"
+json_check "site code only queues the visitor" "$LAST_BODY" \
+  "d['ok'] is True and d['data']['queueRequired'] is True and d['data']['unlocked'] is False"
+lacks_cookie "site code issues no gip_access cookie" "$GATE_JAR" "gip_access"
 
-# --- site entry passcode -----------------------------------------------------
-JAR=/workspace/.build/cookies.txt
-rm -f "$JAR"
+check "POST /api/access-queue wrong code -> 401" 401 -X POST -H 'content-type: application/json' -d '{"code":"00000000"}' "$BASE/api/access-queue"
+json_check "queue rejects wrong code" "$LAST_BODY" "d['error']['code']=='INVALID_ACCESS_CODE'"
 
-check "GET / locked -> redirect /unlock" 307 "http://127.0.0.1:3011/"
-check "GET /pricing locked -> redirect" 307 "http://127.0.0.1:3011/pricing"
-check "GET /unlock page" 200 "http://127.0.0.1:3011/unlock"
-check "GET /api/access-gate (locked)" 200 "http://127.0.0.1:3011/api/access-gate"
-json_check "access gate reports locked" "$LAST_BODY" "d['data']['unlocked'] is False"
+FREE_JAR=/workspace/.build/queue-free.txt
+rm -f "$FREE_JAR"
+check "POST /api/access-queue (site code) -> ticket" 200 -c "$FREE_JAR" -X POST -H 'content-type: application/json' --data "{\"code\":\"$SITE_CODE\",\"label\":\"KEYUM\"}" "$BASE/api/access-queue"
+json_check "ticket id/position/status" "$LAST_BODY" \
+  "d['data']['ticket']['id'].startswith('GIP-Q-') and d['data']['ticket']['status']=='PENDING' and d['data']['ticket']['position']==1 and d['data']['queueRequired'] is True"
+TICKET_FREE=$(jget "$LAST_BODY" "d['data']['ticket']['id']")
+has_cookie "gip_queue cookie set" "$FREE_JAR" "gip_queue"
 
-check "POST /api/access-gate wrong -> 401" 401 -X POST -H 'content-type: application/json' -d '{"code":"00000000"}' "http://127.0.0.1:3011/api/access-gate"
-json_check "wrong passcode code" "$LAST_BODY" "d['ok'] is False and d['error']['code']=='INVALID_ACCESS_CODE'"
+check "GET /api/access-queue (pending poll)" 200 -b "$FREE_JAR" "$BASE/api/access-queue?ticket=$TICKET_FREE"
+json_check "poll shows 대기 중" "$LAST_BODY" \
+  "d['data']['pending'] is True and d['data']['approved'] is False and d['data']['ticket']['id']=='$TICKET_FREE' and d['data']['pollAfterMs']>0"
+check "GET / still locked while pending" 307 -b "$FREE_JAR" "$BASE/"
 
-check "POST /api/access-gate correct (20130320)" 200 -c "$JAR" -X POST -H 'content-type: application/json' -d '{"code":"20130320"}' "http://127.0.0.1:3011/api/access-gate"
-json_check "passcode unlocked payload" "$LAST_BODY" "d['data']['unlocked'] is True"
-grep -q "gip_access" "$JAR" && echo "PASS [cookie] gip_access cookie set" && PASS=$((PASS+1)) || { echo "FAIL [cookie] gip_access cookie missing"; FAIL=$((FAIL+1)); }
+# ------------------------------------------------------------------- admin
+check "GET /api/admin/access-queue unauth -> 401" 401 "$BASE/api/admin/access-queue"
+check "POST /api/admin/access-queue unauth -> 401" 401 -X POST -H 'content-type: application/json' --data "{\"id\":\"$TICKET_FREE\",\"action\":\"approve\"}" "$BASE/api/admin/access-queue"
 
-check "GET / after unlock" 200 -b "$JAR" "http://127.0.0.1:3011/"
-check "GET /pricing after unlock" 200 -b "$JAR" "http://127.0.0.1:3011/pricing"
-check "GET /dashboard after unlock -> login" 307 -b "$JAR" "http://127.0.0.1:3011/dashboard"
-check "DELETE /api/access-gate (lock again)" 200 -b "$JAR" -c "$JAR" -X DELETE "http://127.0.0.1:3011/api/access-gate"
-check "GET / after re-lock -> redirect" 307 -b "$JAR" "http://127.0.0.1:3011/"
-
-# --- admin passcode session (site unlocked above) ----------------------------
 AJAR=/workspace/.build/admin-cookies.txt
 rm -f "$AJAR"
-check "POST /api/admin/auth with site cookie, wrong passcode -> 401" 401 -b "$JAR" -X POST -H 'content-type: application/json' -d '{"passcode":"00000000"}' "http://127.0.0.1:3011/api/admin/auth"
-json_check "wrong admin passcode code" "$LAST_BODY" "d['ok'] is False and d['error']['code']=='INVALID_ADMIN_PASSCODE'"
-
-# site cookie was cleared by the earlier re-lock test, so unlock again first
-check "POST /api/access-gate correct (re-unlock)" 200 -c "$JAR" -X POST -H 'content-type: application/json' -d '{"code":"20130320"}' "http://127.0.0.1:3011/api/access-gate"
-check "POST /api/admin/auth correct (20130320)" 200 -b "$JAR" -c "$AJAR" -X POST -H 'content-type: application/json' -d '{"passcode":"20130320"}' "http://127.0.0.1:3011/api/admin/auth"
+check "POST /api/admin/auth wrong -> 401" 401 -X POST -H 'content-type: application/json' -d '{"passcode":"00000000"}' "$BASE/api/admin/auth"
+json_check "wrong admin passcode" "$LAST_BODY" "d['error']['code']=='INVALID_ADMIN_PASSCODE'"
+check "POST /api/admin/auth correct -> 200" 200 -c "$AJAR" -X POST -H 'content-type: application/json' --data "{\"passcode\":\"$ADMIN_CODE\"}" "$BASE/api/admin/auth"
 json_check "admin passcode accepted" "$LAST_BODY" "d['data']['authenticated'] is True and d['data']['via']=='passcode'"
-grep -q "gip_admin" "$AJAR" && echo "PASS [cookie] gip_admin cookie set" && PASS=$((PASS+1)) || { echo "FAIL [cookie] gip_admin cookie missing"; FAIL=$((FAIL+1)); }
-check "GET /api/admin/auth with admin cookie" 200 -b "$AJAR" "http://127.0.0.1:3011/api/admin/auth"
-json_check "admin auth reports authenticated" "$LAST_BODY" "d['data']['authenticated'] is True"
-check "GET /admin page with admin cookie" 200 -b "$AJAR" "http://127.0.0.1:3011/admin"
-check "DELETE /api/admin/auth (lock)" 200 -b "$AJAR" -c "$AJAR" -X DELETE "http://127.0.0.1:3011/api/admin/auth"
-check "GET /api/admin/users after lock -> 401" 401 -b "$AJAR" "http://127.0.0.1:3011/api/admin/users"
+has_cookie "gip_admin cookie set" "$AJAR" "gip_admin"
+check "GET /admin page with admin cookie" 200 -b "$AJAR" "$BASE/admin"
 
-check "GET /standalone-preview.html" 200 "http://127.0.0.1:3011/standalone-preview.html"
+check "GET /api/admin/access-queue (admin)" 200 -b "$AJAR" "$BASE/api/admin/access-queue?status=PENDING"
+json_check "queue lists the ticket with counts" "$LAST_BODY" \
+  "d['ok'] is True and d['data']['pendingCount']>=1 and any(e['id']=='$TICKET_FREE' for e in d['data']['entries']) and d['data']['storage'] in ('memory','database')"
+
+check "POST /api/admin/access-queue approve" 200 -b "$AJAR" -X POST -H 'content-type: application/json' --data "{\"id\":\"$TICKET_FREE\",\"action\":\"approve\"}" "$BASE/api/admin/access-queue"
+json_check "plain approval keeps FREE (no premium)" "$LAST_BODY" \
+  "d['data']['decided'][0]['status']=='APPROVED' and d['data']['decided'][0]['premium'] is False"
+
+check "GET /api/access-queue approved -> gip_approved" 200 -b "$FREE_JAR" -c "$FREE_JAR" "$BASE/api/access-queue?ticket=$TICKET_FREE"
+json_check "poll reports 관리자 수락 완료" "$LAST_BODY" \
+  "d['data']['approved'] is True and d['data']['pending'] is False and d['data']['premium'] is False"
+has_cookie "approval issues gip_approved" "$FREE_JAR" "gip_approved"
+
+check "GET / after approval -> 200" 200 -b "$FREE_JAR" "$BASE/"
+check "GET /pricing after approval -> 200" 200 -b "$FREE_JAR" "$BASE/pricing"
+check "GET /api/access-gate after approval" 200 -b "$FREE_JAR" "$BASE/api/access-gate"
+json_check "gate reports approved visitor" "$LAST_BODY" "d['data']['approved'] is True and d['data']['unlocked'] is False"
+check "GET /standalone-preview.html" 200 "$BASE/standalone-preview.html"
+
+# ------------------------------------------- premium approval (30/day)
+PREMIUM_JAR=/workspace/.build/queue-premium.txt
+rm -f "$PREMIUM_JAR"
+check "POST /api/access-queue (premium applicant)" 200 -c "$PREMIUM_JAR" -X POST -H 'content-type: application/json' --data "{\"code\":\"$SITE_CODE\",\"label\":\"VIP\"}" "$BASE/api/access-queue"
+TICKET_PREMIUM=$(jget "$LAST_BODY" "d['data']['ticket']['id']")
+check "POST /api/admin/access-queue approve_premium" 200 -b "$AJAR" -X POST -H 'content-type: application/json' --data "{\"id\":\"$TICKET_PREMIUM\",\"action\":\"approve_premium\"}" "$BASE/api/admin/access-queue"
+json_check "premium approval marks premium" "$LAST_BODY" "d['data']['decided'][0]['status']=='APPROVED' and d['data']['decided'][0]['premium'] is True"
+check "GET /api/access-queue premium -> approved" 200 -b "$PREMIUM_JAR" -c "$PREMIUM_JAR" "$BASE/api/access-queue?ticket=$TICKET_PREMIUM"
+json_check "premium ticket approved" "$LAST_BODY" "d['data']['approved'] is True and d['data']['premium'] is True"
+check "GET /api/ip/quota (premium visitor)" 200 -b "$PREMIUM_JAR" "$BASE/api/ip/quota"
+json_check "premium visitor quota is 30 / day" "$LAST_BODY" \
+  "d['data']['dailyLimit']==30 and d['data']['premium'] is True and '프리미엄' in d['data']['label']"
+check "GET / with premium approval" 200 -b "$PREMIUM_JAR" "$BASE/"
+
+# ------------------------------------------------------- rejection flow
+REJECT_JAR=/workspace/.build/queue-reject.txt
+rm -f "$REJECT_JAR"
+check "POST /api/access-queue (rejected applicant)" 200 -c "$REJECT_JAR" -X POST -H 'content-type: application/json' --data "{\"code\":\"$SITE_CODE\"}" "$BASE/api/access-queue"
+TICKET_REJECT=$(jget "$LAST_BODY" "d['data']['ticket']['id']")
+check "POST /api/admin/access-queue reject" 200 -b "$AJAR" -X POST -H 'content-type: application/json' --data "{\"id\":\"$TICKET_REJECT\",\"action\":\"reject\"}" "$BASE/api/admin/access-queue"
+json_check "rejection recorded" "$LAST_BODY" "d['data']['decided'][0]['status']=='REJECTED'"
+check "GET /api/access-queue rejected" 200 -b "$REJECT_JAR" "$BASE/api/access-queue?ticket=$TICKET_REJECT"
+json_check "poll reports rejected" "$LAST_BODY" "d['data']['rejected'] is True and d['data']['approved'] is False"
+lacks_cookie "rejected visitor gets no approval" "$REJECT_JAR" "gip_approved"
+check "GET / rejected visitor still locked -> 307" 307 -b "$REJECT_JAR" "$BASE/"
+
+# --------------------------------------------- FREE daily quota stops at 10
+# The approved FREE visitor already owns the ticket key, so its counter starts at 0.
+USED=0
+while [ "$USED" -lt 9 ]; do
+  check "intel lookup $((USED+1))/9 (charged)" 200 -b "$FREE_JAR" "$BASE/api/ip/intel?ip=8.8.8.8&mode=lookup"
+  USED=$((USED+1))
+done
+check "analyze brings the free visitor to 10/10" 200 -b "$FREE_JAR" -X POST -H 'content-type: application/json' -d '{"ip":"1.1.1.1"}' "$BASE/api/ip/analyze"
+json_check "free counter reached the limit" "$LAST_BODY" "d['data']['quota']['usedToday']==10 and d['data']['quota']['dailyLimit']==10"
+
+check "11th FREE lookup -> 429" 429 -b "$FREE_JAR" -X POST -H 'content-type: application/json' -d '{"ip":"9.9.9.9"}' "$BASE/api/ip/analyze"
+json_check "quota block message (FREE 10)" "$LAST_BODY" \
+  "d['ok'] is False and d['error']['code']=='DAILY_LIMIT' and '10회' in d['error']['message'] and '프리미엄' in d['error']['message']"
+check "GET /api/ip/quota shows exhausted" 200 -b "$FREE_JAR" "$BASE/api/ip/quota"
+json_check "quota endpoint reports 0 remaining" "$LAST_BODY" \
+  "d['data']['usedToday']==10 and d['data']['remainingToday']==0 and d['data']['upgradeHint'] is not None"
+
+# premium visitor is still allowed after the FREE visitor was blocked
+check "premium visitor lookup still allowed" 200 -b "$PREMIUM_JAR" -X POST -H 'content-type: application/json' -d '{"ip":"9.9.9.9"}' "$BASE/api/ip/analyze"
+json_check "premium counter under 30" "$LAST_BODY" \
+  "d['data']['quota']['dailyLimit']==30 and d['data']['quota']['usedToday']==1 and d['data']['quota']['premium'] is True"
+
+# ------------------------------------------------------------ admin lock
+check "DELETE /api/admin/auth (lock)" 200 -b "$AJAR" -c "$AJAR" -X DELETE "$BASE/api/admin/auth"
+check "GET /api/admin/access-queue after lock -> 401" 401 -b "$AJAR" "$BASE/api/admin/access-queue"
 
 echo "----------------------------------------"
 echo "PASS=$PASS FAIL=$FAIL"

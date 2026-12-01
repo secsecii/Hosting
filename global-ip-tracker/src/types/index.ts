@@ -66,6 +66,8 @@ export interface IpRecord {
   geo?: GeoHierarchy | null;
   /** v3: reverse DNS hostname (server-side lookup). */
   reverseDns?: string | null;
+  /** v3.1.0: running daily IP quota after this lookup (FREE 10 · 프리미엄 30). */
+  quota?: DailyQuota;
   /** v3: TCP handshake latency to port 443, in milliseconds. */
   latencyMs?: number | null;
   /** v3: currency reported by the geolocation provider. */
@@ -124,6 +126,19 @@ export interface BillingTransactionRow {
   actor?: { nickname: string } | null;
 }
 
+/** v3.1.0 — daily IP-tracking allowance returned by the analyse/quota endpoints. */
+export interface DailyQuota {
+  plan?: PlanId;
+  premium: boolean;
+  dailyLimit: number;
+  usedToday: number;
+  remainingToday: number;
+  resetsAt?: string;
+  label: string;
+  credits?: number | null;
+  scope?: "account" | "visitor";
+}
+
 export interface BillingStatusResponse {
   plan: PlanId;
   planName: string;
@@ -143,6 +158,8 @@ export interface BillingStatusResponse {
   resetsAt: string;
   transactions: BillingTransactionRow[];
   generatedAt: string;
+  /** v3.1.0 daily IP quota summary (`오늘 IP 추적: N / 10회`). */
+  quota?: DailyQuota & { limits: { free: number; premium: number } };
 }
 
 export interface BatchTarget {

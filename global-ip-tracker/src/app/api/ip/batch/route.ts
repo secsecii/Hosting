@@ -5,7 +5,8 @@ import { withApi } from "@/lib/with-api";
 import { batchAnalyzeSchema } from "@/lib/validation";
 import { lookupIp, normalizePseudoIp, type IpLookup } from "@/lib/ip";
 import { resolveAccess } from "@/lib/access";
-import { consumeLookups, grantCredits, type BillingSnapshot } from "@/lib/billing";
+import { grantCredits } from "@/lib/billing";
+import { consumeQuota, type QuotaState } from "@/lib/quota";
 import { haversineMeters } from "@/lib/geo";
 import { rateLimit } from "@/lib/rate-limit";
 import { reverseGeocode } from "@/lib/reverse-geocode";
@@ -55,9 +56,9 @@ function withDeadline<T>(promise: Promise<T>, deadline: number, fallback: T): Pr
  * Analyses several IPs in one request: geo/ISP/ASN/risk for each, plus the
  * great-circle distance matrix between the resolved locations.
  *
- * Quota (v2): the plan's batch limit caps the list length; each analysed IP costs
- * one credit and one daily lookup (FREE 20/day, PRO/PREMIUM unlimited). Guests
- * (or a deployment without PostgreSQL) get the FREE batch limit without a ledger.
+ * Quota (v3.1.0): the plan's batch limit caps the list length; each analysed IP
+ * spends one credit and one daily IP lookup (FREE 10/day · 프리미엄 30/day).
+ * Guests get the FREE batch limit and the FREE daily allowance.
  */
 export const POST = withApi("/api/ip/batch", async (request: NextRequest) => {
   const forwarded = request.headers.get("x-forwarded-for") ?? "local";
@@ -98,19 +99,9 @@ export const POST = withApi("/api/ip/batch", async (request: NextRequest) => {
     );
   }
 
-  // Reserve the quota up front so concurrent requests cannot overdraw the balance.
-  let charged = 0;
-  let snapshot: BillingSnapshot | null = null;
-  if (access.userId && access.dbAvailable) {
-    try {
-      const consumed = await consumeLookups(access.userId, ips.length);
-      charged = consumed.charged;
-      snapshot = consumed;
-    } catch (error) {
-      if (error instanceof ApiError) throw error;
-      // DB hiccup: continue read-only rather than failing the whole batch.
-    }
-  }
+  // Reserve the daily allowance up front so concurrent requests cannot overdraw it.
+  const charged = ips.length;
+  const quota: QuotaState = await consumeQuota(access, ips.length);
 
   const deadline = Date.now() + BATCH_BUDGET_MS;
   const results = await mapWithConcurrency(ips, CONCURRENCY, async (ip) =>
@@ -162,8 +153,8 @@ export const POST = withApi("/api/ip/batch", async (request: NextRequest) => {
   // An IP that could not be analysed should not keep its credit (the daily counter
   // still reflects the attempt, which is what the quota protects).
   const refundable = Math.max(0, ips.length - analyzed);
-  let creditsRemaining = snapshot?.credits ?? access.credits;
-  if (refundable > 0 && access.userId && access.dbAvailable && snapshot) {
+  let creditsRemaining = quota.credits ?? access.credits;
+  if (refundable > 0 && access.userId && access.dbAvailable) {
     try {
       const refund = await grantCredits({
         userId: access.userId,
@@ -207,8 +198,9 @@ export const POST = withApi("/api/ip/batch", async (request: NextRequest) => {
     plan: access.plan,
     creditsCharged: Math.max(0, charged - refundable),
     creditsRemaining,
-    usedToday: snapshot?.usedToday ?? access.usedToday,
-    dailyLimit: snapshot?.dailyLimit ?? access.dailyLimit,
+    usedToday: quota.usedToday,
+    dailyLimit: quota.dailyLimit,
+    quota,
     notice:
       "IP 위치는 공개 데이터베이스의 도시 단위 추정치입니다. 위험도는 공개 신호 기반 휴리스틱이며 VPN 실제 IP 강제 추출은 수행하지 않습니다.",
     generatedAt: new Date().toISOString(),

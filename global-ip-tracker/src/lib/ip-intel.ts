@@ -1,5 +1,5 @@
 /**
- * Server-side network intelligence for one IP (v3.0.0).
+ * Server-side network intelligence for one IP (v3.1.0).
  *
  * These checks only talk *to* the address in the ordinary way a client would:
  * a reverse DNS query and one TCP handshake to port 443. Nothing is scanned,

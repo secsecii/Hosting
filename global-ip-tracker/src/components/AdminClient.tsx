@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import TopBar from "@/components/TopBar";
+import AccessQueuePanel from "@/components/AccessQueuePanel";
 import { Badge, EmptyState, ErrorNote, Panel, Spinner } from "@/components/ui";
 import { apiFetch, formatDateTime, formatNumber } from "@/lib/client";
 import { PLANS, PLAN_ORDER, formatLimit, planOf } from "@/lib/plans";
@@ -18,7 +19,7 @@ import type {
   PlanId,
 } from "@/types";
 
-type Tab = "overview" | "users" | "premium" | "audit" | "groups" | "logs" | "status" | "system";
+type Tab = "overview" | "queue" | "users" | "premium" | "audit" | "groups" | "logs" | "status" | "system";
 type DetailTab = "profile" | "credits" | "lookups" | "geo" | "audit";
 
 interface AdminUserRow {
@@ -79,13 +80,14 @@ interface PromoRow {
 
 const TABS: { key: Tab; label: string; code: string }[] = [
   { key: "overview", label: "개요", code: "01" },
-  { key: "users", label: "회원", code: "02" },
-  { key: "premium", label: "프리미엄·크레딧", code: "03" },
-  { key: "audit", label: "감사 로그", code: "04" },
-  { key: "groups", label: "그룹", code: "05" },
-  { key: "logs", label: "로그", code: "06" },
-  { key: "status", label: "상태", code: "07" },
-  { key: "system", label: "시스템", code: "08" },
+  { key: "queue", label: "접속 대기열", code: "02" },
+  { key: "users", label: "회원", code: "03" },
+  { key: "premium", label: "프리미엄·크레딧", code: "04" },
+  { key: "audit", label: "감사 로그", code: "05" },
+  { key: "groups", label: "그룹", code: "06" },
+  { key: "logs", label: "로그", code: "07" },
+  { key: "status", label: "상태", code: "08" },
+  { key: "system", label: "시스템", code: "09" },
 ];
 
 const DETAIL_TABS: { key: DetailTab; label: string }[] = [
@@ -573,6 +575,9 @@ export default function AdminClient() {
             <Spinner label="FETCHING..." />
           </div>
         )}
+
+        {/* -------------------------------------------------------------- QUEUE */}
+        {tab === "queue" && <AccessQueuePanel onDecided={setNotice} />}
 
         {/* ------------------------------------------------------------ OVERVIEW */}
         {tab === "overview" && stats && (

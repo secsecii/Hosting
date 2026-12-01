@@ -12,6 +12,9 @@ import type { NetworkIntel } from "@/types";
  *
  * The latency is one measured TCP handshake to port 443 — not an ICMP ping
  * (browsers cannot send ICMP), which the panel says explicitly.
+ *
+ * v3.1.0: an automatic load is a detail view (not charged); the 재측정 button sends
+ * `mode=lookup` and spends one daily IP lookup (FREE 10 · 프리미엄 30).
  */
 export default function NetworkIntelPanel({ ip }: { ip: string | null }) {
   const [intel, setIntel] = useState<NetworkIntel | null>(null);
@@ -24,7 +27,7 @@ export default function NetworkIntelPanel({ ip }: { ip: string | null }) {
       setError(null);
       try {
         const data = await apiFetch<{ intel: NetworkIntel }>(
-          `/api/ip/intel?ip=${encodeURIComponent(address)}${force ? `&t=${Date.now()}` : ""}`,
+          `/api/ip/intel?ip=${encodeURIComponent(address)}${force ? `&t=${Date.now()}&mode=lookup` : ""}`,
           undefined,
           { timeoutMs: 12000 },
         );

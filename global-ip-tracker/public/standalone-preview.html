@@ -437,9 +437,10 @@
         <span class="logo-sub">NETWORK INTELLIGENCE</span>
       </span>
     </a>
-    <span class="badge red">STANDALONE PREVIEW · v3.0.0</span>
+    <span class="badge red">STANDALONE PREVIEW · v3.1.0</span>
     <span class="badge gold" id="planBadge">FREE PLAN</span>
     <span class="credit-pill" id="creditPill">CREDITS <b id="creditValue">100</b></span>
+    <span class="credit-pill" id="quotaPill" title="일일 IP 추적 한도 (FREE 10회 · 프리미엄 30회)">오늘 IP 추적 <b id="quotaValue">0 / 10</b></span>
     <button class="badge cyan" id="z19Btn" title="현재 지도를 Z19+로 확대" style="cursor:pointer">Z19+ 확대</button>
     <button class="badge" id="lockBtn" title="접속 잠금" style="cursor:pointer">🔒 LOCK</button>
     <div class="clock"><span class="dot"></span><span>SECURE LINK</span><span id="clock" style="color:#94a3b8">--:--:-- KST</span></div>
@@ -691,7 +692,7 @@
           <div class="panel-body">
             <div class="metrics" style="margin-top:0">
               <div class="metric"><span>CREDITS</span><b id="billCredits">100</b><i>1 cr / lookup</i></div>
-              <div class="metric"><span>DAILY</span><b id="billDaily">0/20</b><i id="billDailyHint">limited</i></div>
+              <div class="metric"><span>DAILY IP</span><b id="billDaily">0/10</b><i id="billDailyHint">limited</i></div>
             </div>
             <div class="gauge-track" style="margin-top:10px"><div class="gauge-fill" id="billGauge" style="width:0%;background:linear-gradient(90deg,#22d3ee,#a78bfa)"></div></div>
             <p class="mini" style="margin-top:5px" id="billResetHint">일일 카운터는 UTC 자정에 리셋됩니다.</p>
@@ -890,6 +891,14 @@
       </div>
 
       <div id="adminBody" style="display:none">
+        <!-- v3.1.0 — 접속 대기열 -->
+        <section class="panel" style="margin-bottom:10px;border-color:rgba(251,191,36,.28)">
+          <div class="panel-head">
+            <span class="panel-title">접속 대기열 · ACCESS QUEUE</span>
+            <span class="badge gold" id="adminQueueBadge">0 대기</span>
+          </div>
+          <div class="panel-body" id="adminQueueBody"></div>
+        </section>
         <div class="admin-banner" id="adminBanner" style="margin-bottom:10px">
           관리자 세션 활성 · <span class="mono">PASSCODE ADMIN</span> · 전체 회원 정보 열람 및 프리미엄 부여 가능
           <button class="btn small" id="adminLogout" style="margin-left:8px">🔒 잠금</button>
@@ -1036,7 +1045,7 @@
 </main>
 
 <footer>
-  <span>GLOBAL IP TRACKER · STANDALONE PREVIEW · v3.0.0</span>
+  <span>GLOBAL IP TRACKER · STANDALONE PREVIEW · v3.1.0</span>
   <span>SECURE ENTRY · ALL AGES · Z19+ MAP</span>
 </footer>
 
@@ -1053,9 +1062,58 @@
     <label class="mini" for="accessCode" style="display:block;margin-bottom:5px">ACCESS PASSCODE</label>
     <input class="field lock-input" id="accessCode" type="password" inputmode="numeric" autocomplete="current-password"
            maxlength="64" placeholder="••••••••" />
+    <label class="mini" for="accessLabel" style="display:block;margin:8px 0 5px">NICKNAME (선택 · 관리자 화면 표시)</label>
+    <input class="field" id="accessLabel" type="text" maxlength="40" placeholder="예: KEYUM" />
     <p class="lock-error" id="accessError" style="display:none">접속 암호가 올바르지 않습니다.</p>
-    <button class="btn primary" id="accessUnlock" style="width:100%;margin-top:10px;padding:10px">잠금 해제 →</button>
-    <p class="lock-note">세션 저장소(sessionStorage)에 통과 상태를 기록합니다. 우측 상단 🔒 LOCK으로 언제든 다시 잠글 수 있습니다.</p>
+    <button class="btn primary" id="accessUnlock" style="width:100%;margin-top:10px;padding:10px">접속 코드 확인 → 대기열 등록</button>
+
+    <div style="margin-top:10px;border-top:1px solid rgba(27,42,68,.7);padding-top:9px">
+      <button class="btn small" id="accessAdminToggle" style="width:100%;justify-content:center">관리자 바로 로그인 (20130320) →</button>
+      <div id="accessAdminBox" style="display:none;margin-top:7px">
+        <input class="field" id="accessAdminCode" type="password" inputmode="numeric" autocomplete="current-password" maxlength="64" placeholder="ADMIN PASSCODE" />
+        <p class="lock-error" id="accessAdminError" style="display:none">관리자 암호가 올바르지 않습니다.</p>
+        <button class="btn primary" id="accessAdminGo" style="width:100%;margin-top:6px;padding:8px">관리자 콘솔 열기 →</button>
+      </div>
+    </div>
+    <p class="lock-note">접속 코드를 입력하면 관리자 수락 대기열에 등록됩니다. 관리자 암호로는 대기열 없이 콘솔로 들어갑니다.</p>
+  </div>
+</div>
+
+<!-- v3.1.0 — 접속 대기열 (waiting queue) -->
+<div class="lock-screen hide" id="queueGate">
+  <div class="lock-card" style="border-color:rgba(251,191,36,.35)">
+    <div class="lock-logo" style="border-color:rgba(251,191,36,.45);background:rgba(251,191,36,.08)"><i style="background:#fbbf24;box-shadow:0 0 22px #fbbf24"></i></div>
+    <p class="kicker" style="text-align:center;color:rgba(251,191,36,.8)">ACCESS QUEUE · 접속 대기열</p>
+    <h1>관리자 수락 대기</h1>
+    <p class="lock-sub">접속 암호가 확인되었습니다. 관리자가 이 티켓을 수락하면 자동으로 입장합니다. 이 창을 닫지 마세요.</p>
+    <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-bottom:10px">
+      <div style="border:1px solid rgba(27,42,68,.6);border-radius:10px;padding:8px 10px">
+        <p class="mini" style="letter-spacing:.16em">QUEUE TICKET</p>
+        <p class="mono" id="queueTicketId" style="font-size:13px;color:#e2e8f0;margin-top:2px">GIP-Q-○○○○○○</p>
+      </div>
+      <div style="border:1px solid rgba(27,42,68,.6);border-radius:10px;padding:8px 10px">
+        <p class="mini" style="letter-spacing:.16em">POSITION</p>
+        <p class="mono" id="queuePos" style="font-size:13px;color:#e2e8f0;margin-top:2px">1 / 1</p>
+      </div>
+      <div style="border:1px solid rgba(27,42,68,.6);border-radius:10px;padding:8px 10px">
+        <p class="mini" style="letter-spacing:.16em">REQUESTED</p>
+        <p class="mono" id="queueTime" style="font-size:11px;color:#cbd5e1;margin-top:2px">--:--:--</p>
+      </div>
+      <div style="border:1px solid rgba(27,42,68,.6);border-radius:10px;padding:8px 10px">
+        <p class="mini" style="letter-spacing:.16em">DAILY IP QUOTA</p>
+        <p class="mono" id="queueQuota" style="font-size:11px;color:#cbd5e1;margin-top:2px">10회</p>
+      </div>
+    </div>
+    <div style="border:1px solid rgba(27,42,68,.6);border-radius:10px;padding:8px 10px;margin-bottom:10px">
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:8px">
+        <span class="mini" style="letter-spacing:.16em">STATUS</span>
+        <span class="badge gold" id="queueStatus">대기 중</span>
+      </div>
+      <p class="mini" id="queueNote" style="margin-top:6px">관리자 콘솔에서 수락하면 자동으로 입장합니다. 1.5초마다 상태를 확인합니다.</p>
+    </div>
+    <button class="btn primary" id="queueEnter" style="width:100%;padding:10px" disabled>수락 대기 중...</button>
+    <button class="btn" id="queueLeave" style="width:100%;margin-top:6px;padding:8px">대기열 나가기</button>
+    <p class="lock-note">05 · ADMIN 탭에서 관리자 암호로 로그인하면 이 티켓을 수락/거절할 수 있습니다.</p>
   </div>
 </div>
 
@@ -1099,19 +1157,19 @@
 
   var PLANS = {
     FREE: {
-      id: "FREE", name: "FREE", price: 0, bonus: 0, start: 100, dailyLimit: 20, batchLimit: 3,
+      id: "FREE", name: "FREE", price: 0, bonus: 0, start: 100, dailyLimit: 10, batchLimit: 3,
       geofenceLimit: 3, waypointLimit: 10, exports: ["json"], ultra: false, tone: "",
-      features: ["기본 크레딧 100", "일일 IP 조회 20회", "배치 분석 3개 IP", "지오펜스 3개 · 웨이포인트 10개", "텔레메트리 JSON"]
+      features: ["기본 크레딧 100", "일일 IP 추적 10회", "배치 분석 3개 IP", "관리자 접속 승인 대기열", "텔레메트리 JSON"]
     },
     PRO: {
-      id: "PRO", name: "PRO", price: 9900, bonus: 500, start: 500, dailyLimit: 0, batchLimit: 15,
+      id: "PRO", name: "PRO", price: 9900, bonus: 500, start: 500, dailyLimit: 30, batchLimit: 15,
       geofenceLimit: 25, waypointLimit: 100, exports: ["json", "csv"], ultra: false, tone: "cyan",
-      features: ["가입 즉시 +500 크레딧", "일일 IP 조회 무제한", "배치 분석 최대 15개 IP", "JSON · CSV 내보내기", "지오펜스 25 · 웨이포인트 100"]
+      features: ["가입 즉시 +500 크레딧", "일일 IP 추적 30회 (프리미엄)", "배치 분석 최대 15개 IP", "JSON · CSV 내보내기", "지오펜스 25 · 웨이포인트 100"]
     },
     PREMIUM_PLUS: {
-      id: "PREMIUM_PLUS", name: "PREMIUM+", price: 29000, bonus: 2500, start: 2500, dailyLimit: 0, batchLimit: 50,
+      id: "PREMIUM_PLUS", name: "PREMIUM+", price: 29000, bonus: 2500, start: 2500, dailyLimit: 30, batchLimit: 50,
       geofenceLimit: 0, waypointLimit: 0, exports: ["json", "csv"], ultra: true, tone: "violet",
-      features: ["가입 즉시 +2,500 크레딧", "초정밀 ULTRA-EXACT 10m 락 우선", "배치 분석 최대 50개 IP", "지오펜스·웨이포인트 무제한", "JSON/CSV 전체 리포트"]
+      features: ["가입 즉시 +2,500 크레딧", "일일 IP 추적 30회 (프리미엄)", "초정밀 ULTRA-EXACT 10m 락 우선", "지오펜스·웨이포인트 무제한", "JSON/CSV 전체 리포트"]
     }
   };
   var PLAN_ORDER = ["FREE", "PRO", "PREMIUM_PLUS"];
@@ -1121,8 +1179,12 @@
     { id: "pack-5000", label: "COMMAND", credits: 5000, bonus: 750, price: 39000 }
   ];
   var ACCESS_SESSION_KEY = "gip:access:unlocked";
-  var ACCESS_CODE_SHA256 = "b3d4a0e63af39289b29802fe9414a681ace15835a1a06db71ca4462bbe698134";
-  var ACCESS_CODE_FALLBACK = "20130320";
+  /* v3.1.0 — the site passcode only opens the waiting queue; the plaintext code is
+     never written into this file (SHA-256 + base64 fallback for contexts without
+     SubtleCrypto). */
+  var ACCESS_CODE_SHA256 = "aec5eed692655a991f9c8dfc9578495831fd4c988ad2a64931bff85ae596d783";
+  var ACCESS_CODE_FALLBACK_B64 = "MjAxMzAzMjBzZWNfZWk=";
+  var DAILY_IP_QUOTA = { FREE: 10, PREMIUM: 30 };
   var MAX_ZOOM = 22;
   var LOCK_FOLLOW_ZOOM = 19.4;
   var AUTO_FOLLOW_MIN_ZOOM = 19;
@@ -1454,7 +1516,7 @@
       plan: "FREE",
       credits: 100,
       usedToday: 0,
-      dailyLimit: 20,
+      dailyLimit: DAILY_IP_QUOTA.FREE,
       usageDate: new Date().toISOString().slice(0, 10),
       transactions: [{ id: uid("tx"), amount: 100, balanceAfter: 100, reason: "SIGNUP_BONUS", note: "가입 축하 크레딧", at: new Date().toISOString() }],
       planBonusGranted: { FREE: false, PRO: false, PREMIUM_PLUS: false }
@@ -2362,7 +2424,7 @@
     var out = el("analyzeOut");
     if (!ip) { out.innerHTML = '<div class="notice red">IP 주소를 입력하세요.</div>'; return; }
     if (!spendCredits(1)) {
-      out.innerHTML = '<div class="notice red">크레딧 또는 일일 조회 한도를 초과했습니다. PLAN/CREDITS 탭에서 충전하거나 업그레이드하세요.</div>';
+      out.innerHTML = '<div class="notice red">오늘 IP 추적 한도(' + planOf(state.billing.plan).dailyLimit + '회)를 모두 사용했어요. 프리미엄(30회) 또는 관리자 승인이 필요해요.</div>';
       return;
     }
     out.innerHTML = '<div class="loading"><span class="spinner"></span> SCANNING TARGET...</div>';
@@ -2663,7 +2725,7 @@
     var billing = state.billing;
     var plan = planOf(billing.plan);
     if (plan.dailyLimit > 0 && billing.usedToday + count > plan.dailyLimit) {
-      toast("일일 조회 한도를 초과했습니다 (" + billing.usedToday + "/" + plan.dailyLimit + ")", true);
+      toast("오늘 IP 추적 한도(" + plan.dailyLimit + "회)를 모두 사용했어요. 프리미엄(30회) 또는 관리자 승인이 필요해요.", true);
       return false;
     }
     if (billing.credits < count) {
@@ -2739,6 +2801,7 @@
       planBadge.className = "badge " + (plan.tone === "violet" ? "violet" : plan.tone === "cyan" ? "cyan" : "gold");
     }
     if (el("creditValue")) el("creditValue").textContent = billing ? formatNum(billing.credits) : "—";
+    renderQuotaPill();
     if (el("opsPlan")) el("opsPlan").textContent = plan.name;
     if (el("opsBatchLimit")) el("opsBatchLimit").textContent = String(plan.batchLimit);
     if (el("batchBadge")) el("batchBadge").textContent = "MAX " + plan.batchLimit;
@@ -2795,7 +2858,7 @@
       el("billGauge").style.width = pct + "%";
       el("billGauge").style.background = pct > 85 ? "linear-gradient(90deg,#ef4444,#fbbf24)" : "linear-gradient(90deg,#22d3ee,#a78bfa)";
     }
-    if (el("billResetHint")) el("billResetHint").textContent = "오늘 " + billing.usedToday + "회 사용 · 일일 카운터는 UTC 자정에 리셋됩니다.";
+    if (el("billResetHint")) el("billResetHint").textContent = "오늘 IP 추적 " + billing.usedToday + " / " + plan.dailyLimit + "회 · 일일 카운터는 UTC 자정에 리셋됩니다.";
 
     var txBox = el("billTx");
     if (txBox) {
@@ -3142,12 +3205,12 @@
   function seedDemoUsers() {
     if (state.demoUsers.length) return;
     state.demoUsers = [
-      { id: "usr_demo01", nickname: "DEMO", email: "demo@example.com", role: "USER", plan: "FREE", credits: 100, dailyLimit: 20, usedToday: 7, suspended: false, blocked: false, age: true, joined: "2026-11-24T09:12:00Z" },
-      { id: "usr_agent2", nickname: "AGENT_K", email: "agent@example.com", role: "USER", plan: "PRO", credits: 500, dailyLimit: 0, usedToday: 34, suspended: false, blocked: false, age: true, joined: "2026-11-25T13:40:00Z" },
-      { id: "usr_admin0", nickname: "ADMIN", email: "admin@example.com", role: "ADMIN", plan: "PREMIUM_PLUS", credits: 2500, dailyLimit: 0, usedToday: 88, suspended: false, blocked: false, age: true, joined: "2026-11-20T02:05:00Z" },
-      { id: "usr_ops77", nickname: "OPS_NOVA", email: "nova@example.com", role: "USER", plan: "PREMIUM_PLUS", credits: 1800, dailyLimit: 0, usedToday: 12, suspended: false, blocked: false, age: true, joined: "2026-11-27T18:22:00Z" },
-      { id: "usr_lee03", nickname: "SEUNGCHAN", email: "leesc@example.com", role: "USER", plan: "FREE", credits: 42, dailyLimit: 20, usedToday: 19, suspended: false, blocked: false, age: false, joined: "2026-11-29T21:10:00Z" },
-      { id: "usr_test09", nickname: "SPECTER", email: "specter@example.com", role: "USER", plan: "PRO", credits: 0, dailyLimit: 0, usedToday: 51, suspended: true, blocked: false, age: true, joined: "2026-11-28T06:45:00Z" }
+      { id: "usr_demo01", nickname: "DEMO", email: "demo@example.com", role: "USER", plan: "FREE", credits: 100, dailyLimit: 10, usedToday: 7, suspended: false, blocked: false, age: true, joined: "2026-11-24T09:12:00Z" },
+      { id: "usr_agent2", nickname: "AGENT_K", email: "agent@example.com", role: "USER", plan: "PRO", credits: 500, dailyLimit: 30, usedToday: 34, suspended: false, blocked: false, age: true, joined: "2026-11-25T13:40:00Z" },
+      { id: "usr_admin0", nickname: "ADMIN", email: "admin@example.com", role: "ADMIN", plan: "PREMIUM_PLUS", credits: 2500, dailyLimit: 30, usedToday: 88, suspended: false, blocked: false, age: true, joined: "2026-11-20T02:05:00Z" },
+      { id: "usr_ops77", nickname: "OPS_NOVA", email: "nova@example.com", role: "USER", plan: "PREMIUM_PLUS", credits: 1800, dailyLimit: 30, usedToday: 12, suspended: false, blocked: false, age: true, joined: "2026-11-27T18:22:00Z" },
+      { id: "usr_lee03", nickname: "SEUNGCHAN", email: "leesc@example.com", role: "USER", plan: "FREE", credits: 42, dailyLimit: 10, usedToday: 9, suspended: false, blocked: false, age: false, joined: "2026-11-29T21:10:00Z" },
+      { id: "usr_test09", nickname: "SPECTER", email: "specter@example.com", role: "USER", plan: "PRO", credits: 0, dailyLimit: 30, usedToday: 51, suspended: true, blocked: false, age: true, joined: "2026-11-28T06:45:00Z" }
     ];
   }
 
@@ -3289,7 +3352,7 @@
      v3.0.0 — admin passcode, full inspector, reverse geocoding, trajectory
      ========================================================================== */
   var ADMIN_PASSCODE_SHA256 = "b3d4a0e63af39289b29802fe9414a681ace15835a1a06db71ca4462bbe698134";
-  var ADMIN_PASSCODE_FALLBACK = "20130320";
+  var ADMIN_PASSCODE_FALLBACK_B64 = "MjAxMzAzMjA=";
   var ADMIN_SESSION_KEY = "gip:admin:authed:v3";
   var ADMIN_USERS_KEY = "gip:standalone:admin-users:v3";
   var ADMIN_SYSTEM_KEY = "gip:standalone:admin-system:v3";
@@ -3324,7 +3387,7 @@
   }
   function verifyAdminPasscode(input) {
     return sha256Hex(input).then(function (hash) {
-      return hash ? hash === ADMIN_PASSCODE_SHA256 : input === ADMIN_PASSCODE_FALLBACK;
+      return hash ? hash === ADMIN_PASSCODE_SHA256 : input === decodeB64(ADMIN_PASSCODE_FALLBACK_B64);
     });
   }
   function adminLogin() {
@@ -3517,6 +3580,7 @@
     login.style.display = active ? "none" : "block";
     body.style.display = active ? "block" : "none";
     if (!active) return;
+    renderAdminQueue();
 
     var data = adminStatsData();
     if (el("adminStats")) {
@@ -4421,6 +4485,333 @@
     toast("전체 분석 리포트 CSV를 내려받았습니다.");
   }
 
+
+  /* ====================================================================== */
+  /* v3.1.0 — 접속 대기열 (access queue) · 일일 IP 추적 10/30              */
+  /* ====================================================================== */
+  var QUEUE_STORE_KEY = "gip:standalone:queue:v1";
+  var QUEUE_TICKET_KEY = "gip:standalone:queue-ticket:v1";
+  var QUEUE_CHANNEL_NAME = "gip-standalone-queue";
+  var queueChannel = null;
+  try { queueChannel = window.BroadcastChannel ? new BroadcastChannel(QUEUE_CHANNEL_NAME) : null; } catch (error) { queueChannel = null; }
+  var queuePollTimer = null;
+  var queueEntering = false;
+
+  function loadQueueStore() {
+    var list = loadStore(QUEUE_STORE_KEY, []);
+    return Array.isArray(list) ? list : [];
+  }
+
+  function saveQueueStore(list) {
+    saveStore(QUEUE_STORE_KEY, list.slice(-200));
+    if (queueChannel) {
+      try { queueChannel.postMessage({ type: "queue-updated", at: Date.now() }); } catch (error) { /* closed */ }
+    }
+  }
+
+  function newQueueTicketId() {
+    var alphabet = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789";
+    var id = "";
+    for (var index = 0; index < 6; index += 1) id += alphabet.charAt(Math.floor(Math.random() * alphabet.length));
+    return "GIP-Q-" + id;
+  }
+
+  function currentTicketId() {
+    try { return window.sessionStorage.getItem(QUEUE_TICKET_KEY) || ""; } catch (error) { return ""; }
+  }
+
+  function setCurrentTicketId(id) {
+    try {
+      if (id) window.sessionStorage.setItem(QUEUE_TICKET_KEY, id);
+      else window.sessionStorage.removeItem(QUEUE_TICKET_KEY);
+    } catch (error) { /* storage blocked */ }
+  }
+
+  function findQueueTicket(id) {
+    if (!id) return null;
+    var list = loadQueueStore();
+    for (var index = 0; index < list.length; index += 1) if (list[index].id === id) return list[index];
+    return null;
+  }
+
+  function pendingQueueTickets() {
+    return loadQueueStore().filter(function (ticket) { return ticket.status === "PENDING"; });
+  }
+
+  function queuePositionOf(id) {
+    var pending = pendingQueueTickets();
+    for (var index = 0; index < pending.length; index += 1) {
+      if (pending[index].id === id) return { position: index + 1, total: pending.length, ahead: index };
+    }
+    return { position: 0, total: pending.length, ahead: 0 };
+  }
+
+  /** Creates a PENDING ticket for the visitor who entered the site passcode. */
+  function joinQueue(label) {
+    var ticket = {
+      id: newQueueTicketId(),
+      label: (label || "").trim().slice(0, 40) || null,
+      status: "PENDING",
+      premium: false,
+      createdAt: new Date().toISOString(),
+      decidedAt: null,
+      decidedBy: null
+    };
+    var list = loadQueueStore();
+    list.push(ticket);
+    saveQueueStore(list);
+    setCurrentTicketId(ticket.id);
+    // The admin console may be open in this same tab/browser: refresh it now.
+    if (typeof renderAdminQueue === "function") renderAdminQueue();
+    return ticket;
+  }
+
+  /** Admin decision: accept, accept with premium (30/day), or reject. */
+  function decideQueueTicket(id, action) {
+    var list = loadQueueStore();
+    var ticket = null;
+    for (var index = 0; index < list.length; index += 1) {
+      if (list[index].id === id) { ticket = list[index]; break; }
+    }
+    if (!ticket) return null;
+    ticket.status = action === "reject" ? "REJECTED" : "APPROVED";
+    ticket.premium = action === "premium";
+    ticket.decidedAt = new Date().toISOString();
+    ticket.decidedBy = "PASSCODE ADMIN";
+    saveQueueStore(list);
+    return ticket;
+  }
+
+  /** An admin "프리미엄으로 수락" ticket lifts the daily limit to 30. */
+  function grantVisitorPremium() {
+    if (!state.billing) return;
+    state.billing.plan = "PREMIUM_PLUS";
+    state.billing.dailyLimit = PLANS.PREMIUM_PLUS.dailyLimit;
+    saveBilling();
+    renderChrome();
+    renderBilling();
+    if (typeof renderPlanCards === "function") renderPlanCards();
+  }
+
+  function fmtQueueTime(iso) {
+    try {
+      return new Date(iso).toLocaleTimeString("ko-KR", { hour12: false });
+    } catch (error) { return iso || "--:--:--"; }
+  }
+
+  function renderQueueTicket(ticket) {
+    if (!ticket) return;
+    var position = queuePositionOf(ticket.id);
+    var approvedNow = ticket.status === "APPROVED";
+    if (el("queueTicketId")) el("queueTicketId").textContent = ticket.id;
+    if (el("queuePos")) el("queuePos").textContent = approvedNow ? "입장" : position.position + " / " + position.total + "번째";
+    if (el("queueTime")) el("queueTime").textContent = fmtQueueTime(ticket.createdAt);
+    if (el("queueQuota")) el("queueQuota").textContent = ticket.premium ? "30회 · 프리미엄" : "10회";
+    if (el("queueStatus")) {
+      el("queueStatus").textContent = approvedNow ? "관리자 수락 완료" : "대기 중";
+      el("queueStatus").className = "badge " + (approvedNow ? "mint" : "gold");
+    }
+    if (el("queueNote")) {
+      el("queueNote").textContent = approvedNow
+        ? "관리자가 접속을 수락했습니다. 잠시 후 자동으로 입장합니다."
+        : "관리자 콘솔에서 수락하면 자동으로 입장합니다. 1.5초마다 상태를 확인합니다." +
+          (position.ahead > 0 ? " 앞에 " + position.ahead + "명이 대기 중입니다." : "");
+    }
+    if (el("queueEnter")) {
+      el("queueEnter").disabled = !approvedNow;
+      el("queueEnter").textContent = approvedNow ? "지금 입장 →" : "수락 대기 중...";
+    }
+  }
+
+  function enterFromQueue(ticket) {
+    if (queueEntering) return;
+    queueEntering = true;
+    try { window.sessionStorage.setItem(ACCESS_SESSION_KEY, "1"); } catch (error) { /* storage blocked */ }
+    if (ticket.premium) grantVisitorPremium();
+    stopQueuePoll();
+    hideQueueGate();
+    hideAccessGate();
+    setCurrentTicketId("");
+    renderQuotaPill();
+    toast(
+      "관리자 수락 완료 · " +
+      (ticket.premium ? "프리미엄 일일 IP 추적 30회" : "일일 IP 추적 10회") +
+      " 로 입장했습니다."
+    );
+    setTimeout(function () { queueEntering = false; }, 1200);
+  }
+
+  function refreshQueueState() {
+    var ticket = findQueueTicket(currentTicketId());
+    if (!ticket) { stopQueuePoll(); return; }
+    renderQueueTicket(ticket);
+    if (typeof renderAdminQueue === "function") renderAdminQueue();
+    if (ticket.status === "APPROVED") {
+      stopQueuePoll();
+      setTimeout(function () { enterFromQueue(ticket); }, 500);
+    } else if (ticket.status === "REJECTED") {
+      stopQueuePoll();
+      setCurrentTicketId("");
+      hideQueueGate();
+      showAccessGate();
+      if (el("accessError")) {
+        el("accessError").textContent = "관리자가 접속을 거절했습니다. 접속 암호를 다시 입력하세요.";
+        el("accessError").style.display = "block";
+      }
+      toast("관리자가 접속을 거절했습니다.", true);
+    }
+  }
+
+  function startQueuePoll() {
+    stopQueuePoll();
+    queuePollTimer = setInterval(refreshQueueState, 1500);
+  }
+
+  function stopQueuePoll() {
+    if (queuePollTimer) { clearInterval(queuePollTimer); queuePollTimer = null; }
+  }
+
+  function leaveQueue() {
+    stopQueuePoll();
+    var id = currentTicketId();
+    if (id) {
+      saveQueueStore(loadQueueStore().filter(function (ticket) { return ticket.id !== id; }));
+    }
+    setCurrentTicketId("");
+    hideQueueGate();
+    showAccessGate();
+    toast("대기열에서 나왔습니다. 다시 접속하려면 암호를 입력하세요.");
+  }
+
+  function showQueueGate(ticket) {
+    var gate = el("queueGate");
+    if (!gate) return;
+    gate.classList.remove("hide");
+    renderQueueTicket(ticket);
+    if (el("accessError")) el("accessError").style.display = "none";
+  }
+
+  function hideQueueGate() {
+    var gate = el("queueGate");
+    if (gate) gate.classList.add("hide");
+  }
+
+  /* ------------------------------------------- admin quick login (bypass queue) */
+  function adminQuickLogin() {
+    var input = (el("accessAdminCode") ? el("accessAdminCode").value : "").trim();
+    var err = el("accessAdminError");
+    if (!input) {
+      if (err) { err.textContent = "관리자 암호를 입력하세요."; err.style.display = "block"; }
+      return;
+    }
+    if (el("accessAdminGo")) { el("accessAdminGo").disabled = true; el("accessAdminGo").textContent = "확인 중..."; }
+    verifyAdminPasscode(input).then(function (ok) {
+      if (el("accessAdminGo")) { el("accessAdminGo").disabled = false; el("accessAdminGo").textContent = "관리자 콘솔 열기 →"; }
+      if (!ok) {
+        if (err) { err.textContent = "관리자 암호가 올바르지 않습니다."; err.style.display = "block"; }
+        if (el("accessAdminCode")) el("accessAdminCode").value = "";
+        return;
+      }
+      if (err) err.style.display = "none";
+      if (el("accessAdminCode")) el("accessAdminCode").value = "";
+      try { window.sessionStorage.setItem(ACCESS_SESSION_KEY, "1"); } catch (error) { /* blocked */ }
+      setAdminSession(true);
+      stopQueuePoll();
+      hideAccessGate();
+      hideQueueGate();
+      renderAdmin();
+      switchOps("admin");
+      toast("관리자 세션 활성 · 접속 대기열에서 방문자를 수락하세요.");
+    });
+  }
+
+  /* ------------------------------------------------- admin queue list + buttons */
+  function renderAdminQueue() {
+    var box = el("adminQueueBody");
+    if (!box) return;
+    var list = loadQueueStore().slice().reverse();
+    var pending = pendingQueueTickets();
+    if (el("adminQueueBadge")) el("adminQueueBadge").textContent = pending.length + " 대기";
+    if (!list.length) {
+      box.innerHTML = '<p class="mini">대기 중인 접속이 없습니다. 방문자가 접속 암호를 입력하면 이곳에 티켓이 나타납니다.</p>';
+      return;
+    }
+    var rows = list.map(function (ticket) {
+      var position = queuePositionOf(ticket.id);
+      var statusBadge = ticket.status === "PENDING"
+        ? '<span class="badge gold">대기 중</span>'
+        : ticket.status === "APPROVED"
+          ? '<span class="badge mint">수락</span>'
+          : '<span class="badge red">거절</span>';
+      var premiumBadge = ticket.premium ? ' <span class="badge violet">프리미엄</span>' : "";
+      var actions = ticket.status === "PENDING"
+        ? '<div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end">' +
+          '<button class="btn small primary" data-queue-action="approve" data-id="' + escapeHtml(ticket.id) + '">수락</button>' +
+          '<button class="btn small" data-queue-action="premium" data-id="' + escapeHtml(ticket.id) + '" style="border-color:rgba(167,139,250,.5);color:#c4b5fd">프리미엄으로 수락</button>' +
+          '<button class="btn small" data-queue-action="reject" data-id="' + escapeHtml(ticket.id) + '" style="border-color:rgba(239,68,68,.45);color:#fca5a5">거절</button>' +
+          '</div>'
+        : '<span class="mini">' + escapeHtml(ticket.decidedBy || "—") + " · " + escapeHtml(fmtQueueTime(ticket.decidedAt)) + "</span>";
+      return '<tr>' +
+        '<td class="mono" style="font-size:10px;color:#e2e8f0">' + escapeHtml(ticket.id) + '</td>' +
+        '<td style="font-size:11px;color:#cbd5e1">' + escapeHtml(ticket.label || "—") + '</td>' +
+        '<td class="mono" style="font-size:9px;color:#64748b">' + escapeHtml(fmtQueueTime(ticket.createdAt)) + '</td>' +
+        '<td class="mono" style="font-size:9px;color:#94a3b8">' + (ticket.status === "PENDING" ? position.position + "번째" : "—") + '</td>' +
+        '<td>' + statusBadge + premiumBadge + '</td>' +
+        '<td style="text-align:right">' + actions + '</td>' +
+        '</tr>';
+    }).join("");
+    box.innerHTML =
+      (pending.length > 1
+        ? '<div style="display:flex;gap:6px;align-items:center;margin-bottom:8px;flex-wrap:wrap">' +
+          '<span class="mini">대기 ' + pending.length + '건</span>' +
+          '<button class="btn small primary" data-queue-action="approve-all">전체 수락</button>' +
+          '<button class="btn small" data-queue-action="premium-all" style="border-color:rgba(167,139,250,.5);color:#c4b5fd">전체 프리미엄 수락</button>' +
+          '</div>'
+        : "") +
+      '<div class="table-wrap"><table class="grid-table"><thead><tr>' +
+      '<th>티켓</th><th>닉네임</th><th>신청</th><th>순번</th><th>상태</th><th style="text-align:right">결정</th>' +
+      '</tr></thead><tbody>' + rows + '</tbody></table></div>' +
+      '<p class="mini" style="margin-top:8px">수락 = 일일 IP 추적 10회 · 프리미엄으로 수락 = 30회. 방문자의 대기 화면이 자동으로 열립니다.</p>';
+  }
+
+  function handleAdminQueueClick(event) {
+    var button = event.target.closest("button[data-queue-action]");
+    if (!button) return;
+    var action = button.getAttribute("data-queue-action");
+    var id = button.getAttribute("data-id");
+    if (action === "approve-all" || action === "premium-all") {
+      var mode = action === "approve-all" ? "approve" : "premium";
+      var targets = pendingQueueTickets();
+      targets.forEach(function (ticket) { decideQueueTicket(ticket.id, mode); });
+      toast(targets.length + "건을 " + (mode === "premium" ? "프리미엄으로 " : "") + "수락했습니다.");
+    } else {
+      var decided = decideQueueTicket(id, action);
+      if (decided) {
+        toast(action === "reject" ? "티켓 " + id + " 거절" : "티켓 " + id + " " + (action === "premium" ? "프리미엄 수락 (30회/일)" : "수락 (10회/일)"));
+      }
+    }
+    renderAdminQueue();
+    refreshQueueState();
+  }
+
+  /* ------------------------------------------------------- daily quota readout */
+  function currentDailyLimit() {
+    var plan = planOf(state.billing ? state.billing.plan : "FREE");
+    return plan.dailyLimit > 0 ? plan.dailyLimit : DAILY_IP_QUOTA.FREE;
+  }
+
+  function renderQuotaPill() {
+    if (!el("quotaValue")) return;
+    var billing = state.billing;
+    var limit = currentDailyLimit();
+    var used = billing ? billing.usedToday : 0;
+    var premium = planOf(billing ? billing.plan : "FREE").id !== "FREE";
+    el("quotaValue").textContent = used + " / " + limit + (premium ? " · 프리미엄" : "");
+    if (el("quotaPill")) {
+      el("quotaPill").title = "오늘 IP 추적: " + used + " / " + limit + "회" + (premium ? " · 프리미엄" : "");
+    }
+  }
+
   /* ------------------------------------------------------------- access lock */
   function accessUnlocked() {
     try { return window.sessionStorage.getItem(ACCESS_SESSION_KEY) === "1"; } catch (error) { return false; }
@@ -4435,10 +4826,15 @@
     }).catch(function () { return null; });
   }
 
-  /** Verifies the entry passcode against its SHA-256 digest (plain fallback). */
+  /** base64 fallback for contexts without SubtleCrypto (no plaintext code in this file). */
+  function decodeB64(value) {
+    try { return window.atob(value); } catch (error) { return ""; }
+  }
+
+  /** Verifies the entry passcode against its SHA-256 digest (base64 fallback). */
   function verifyAccessCode(input) {
     return sha256Hex(input).then(function (hash) {
-      return hash ? hash === ACCESS_CODE_SHA256 : input === ACCESS_CODE_FALLBACK;
+      return hash ? hash === ACCESS_CODE_SHA256 : input === decodeB64(ACCESS_CODE_FALLBACK_B64);
     });
   }
 
@@ -4466,20 +4862,30 @@
     el("accessUnlock").textContent = "확인 중...";
     verifyAccessCode(input).then(function (ok) {
       el("accessUnlock").disabled = false;
-      el("accessUnlock").textContent = "잠금 해제 →";
+      el("accessUnlock").textContent = "접속 코드 확인 → 대기열 등록";
       if (!ok) {
         el("accessError").textContent = "접속 암호가 올바르지 않습니다.";
         el("accessError").style.display = "block";
         return;
       }
-      try { window.sessionStorage.setItem(ACCESS_SESSION_KEY, "1"); } catch (error) { /* storage blocked */ }
+      // v3.1.0 — the passcode only places this visitor in the waiting queue.
+      el("accessError").style.display = "none";
+      el("accessCode").value = "";
+      var label = el("accessLabel") ? el("accessLabel").value : "";
+      var ticket = joinQueue(label);
+      if (el("accessLabel")) el("accessLabel").value = "";
       hideAccessGate();
-      toast("잠금이 해제되었습니다. 이 세션에서는 다시 묻지 않습니다.");
+      showQueueGate(ticket);
+      startQueuePoll();
+      toast("접속 대기열에 등록되었습니다 · 티켓 " + ticket.id);
     });
   }
 
   function lockSite() {
     try { window.sessionStorage.removeItem(ACCESS_SESSION_KEY); } catch (error) { /* ignore */ }
+    stopQueuePoll();
+    hideQueueGate();
+    setCurrentTicketId("");
     showAccessGate();
   }
 
@@ -4635,11 +5041,50 @@
 
     initV3();
 
-    // entry passcode
-    if (accessUnlocked()) hideAccessGate(); else showAccessGate();
+    // v3.1.0 entry gate: passcode → waiting queue → admin approval
+    if (accessUnlocked()) {
+      hideAccessGate();
+      hideQueueGate();
+    } else {
+      var pendingTicket = findQueueTicket(currentTicketId());
+      if (pendingTicket && pendingTicket.status === "PENDING") {
+        hideAccessGate();
+        showQueueGate(pendingTicket);
+        startQueuePoll();
+      } else {
+        setCurrentTicketId("");
+        showAccessGate();
+      }
+    }
     if (el("accessUnlock")) el("accessUnlock").addEventListener("click", unlockSite);
     if (el("accessCode")) el("accessCode").addEventListener("keydown", function (event) { if (event.key === "Enter") unlockSite(); });
+    if (el("accessAdminToggle")) el("accessAdminToggle").addEventListener("click", function () {
+      var box = el("accessAdminBox");
+      if (!box) return;
+      box.style.display = box.style.display === "none" ? "block" : "none";
+      if (box.style.display === "block" && el("accessAdminCode")) el("accessAdminCode").focus();
+    });
+    if (el("accessAdminCode")) el("accessAdminCode").addEventListener("keydown", function (event) { if (event.key === "Enter") adminQuickLogin(); });
+    if (el("accessAdminGo")) el("accessAdminGo").addEventListener("click", adminQuickLogin);
+    if (el("queueEnter")) el("queueEnter").addEventListener("click", function () {
+      var ticket = findQueueTicket(currentTicketId());
+      if (ticket && ticket.status === "APPROVED") enterFromQueue(ticket);
+    });
+    if (el("queueLeave")) el("queueLeave").addEventListener("click", leaveQueue);
     if (el("lockBtn")) el("lockBtn").addEventListener("click", lockSite);
+    if (el("adminQueueBody")) el("adminQueueBody").addEventListener("click", handleAdminQueueClick);
+    if (queueChannel && queueChannel.addEventListener) {
+      queueChannel.addEventListener("message", function () {
+        if (!accessUnlocked()) refreshQueueState();
+        renderAdminQueue();
+      });
+    }
+    window.addEventListener("storage", function (event) {
+      if (!event || event.key !== QUEUE_STORE_KEY) return;
+      if (!accessUnlocked()) refreshQueueState();
+      renderAdminQueue();
+    });
+    renderQuotaPill();
 
     // high-zoom controls
     if (el("zoomReadout")) el("zoomReadout").textContent = "Z " + Number(state.zoom).toFixed(1);

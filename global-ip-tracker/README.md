@@ -1,8 +1,11 @@
-# GLOBAL IP TRACKER · v3.0.0
+# GLOBAL IP TRACKER · v3.1.0
 
 IP 인텔리전스 · 초정밀(≤10 m) GPS 추적 · **시/도·구·동 역지오코딩** · 궤적 재생 · 지오펜스 · 프리미엄 크레딧 ·
-**암호로 여는 관리자 콘솔**을 하나로 묶은 Next.js 14 풀스택 관제 애플리케이션입니다. 설치 없이 여는 정적 미리보기(`standalone-preview.html`)도
-같은 기능을 브라우저에서 시뮬레이션합니다.
+**접속코드 + 관리자 수락 대기열**로 여는 관제 콘솔을 하나로 묶은 Next.js 14 풀스택 애플리케이션입니다.
+설치 없이 여는 정적 미리보기(`standalone-preview.html`)도 같은 기능을 브라우저에서 시뮬레이션합니다.
+
+> **v3.1.0의 핵심** — ① 사이트 접속코드를 입력해도 바로 들어가지 않고 **접속 대기열**에 등록되어
+> **관리자가 수락해야** 입장합니다(프리미엄으로 수락 가능). ② 일일 IP 추적 한도는 **FREE 10회 · 프리미엄 30회**입니다.
 
 ```
 Next.js 14 (App Router) · TypeScript · Tailwind · Prisma/PostgreSQL · Auth.js v5 · Socket.IO · MapLibre GL JS
@@ -10,15 +13,23 @@ Next.js 14 (App Router) · TypeScript · Tailwind · Prisma/PostgreSQL · Auth.j
 
 ---
 
-## 1. 한눈에 보는 v3.0.0
+## 1. 한눈에 보는 v3.1.0
 
-| 영역 | v2.0.0 | **v3.0.0** |
+| 영역 | v3.0.0 | **v3.1.0** |
+| --- | --- | --- |
+| 진입 | 접속 암호 한 번으로 입장 | **접속코드 → 접속 대기열 → 관리자 수락**(수락/프리미엄으로 수락/거절, 전체 수락) · 대기 화면 자동 폴링(3초) · **관리자 바로 로그인** 우회 |
+| 일일 한도 | FREE 20회 · 프리미엄 무제한 | **FREE 10회 · 프리미엄(PRO/PREMIUM+) 30회** · 헤더·HUD `오늘 IP 추적: N / 10회` · 한도 소진 시 차단 문구 |
+| 검증 | 정적 70 · jsdom 41 · HTTP 68 | **정적 85/85 · jsdom 44/44 · 실서버 HTTP (스크립트 참조) · tsc 0 · next build 성공** |
+
+**v3.0.0에서 이어지는 기능**
+
+| 영역 | v2.0.0 | v3.0.0 |
 | --- | --- | --- |
 | 정밀 추적 | EMA 지터 보정, EXACT/GOOD/COARSE | **ULTRA ≤10 m 락** · 10샘플 가중 평균 + Kalman(운동 예측) · HDOP 추정 · 신호 5단계 |
 | 지도 | 최대 기본 줌 | **줌 레벨 19+ (카메라 Z22)** · Z19/Z20/Z21 프리셋 · ULTRA 락 자동 추적 |
-| 진입 | 없음 | **접속 암호 잠금**(기본 `20130320`) · `/unlock` · 서명 쿠키 12시간 |
+| 진입 | 없음 | **접속 암호 잠금** · `/unlock` · 서명 쿠키 12시간 |
 | 요금제 | 없음 | **FREE / PRO / PREMIUM+** · 크레딧 원장 · 충전/업그레이드 API |
-| 관리자 | 역할 ADMIN 세션 | **관리자 암호 `20130320` 로그인**(HMAC HttpOnly 쿠키 8시간) · **프리미엄 기간 부여/해제** · VIP/Verified/정지 · **전체 회원 인스펙터 5탭** · 일괄 프리미엄 · 공지 배너 · 전역 한도 · JSON/CSV 내보내기 |
+| 관리자 | 역할 ADMIN 세션 | **관리자 암호 로그인**(HMAC HttpOnly 쿠키 8시간) · **프리미엄 기간 부여/해제** · VIP/Verified/정지 · **전체 회원 인스펙터 5탭** · 일괄 프리미엄 · 공지 배너 · 전역 한도 · JSON/CSV 내보내기 |
 | 위치 | 도시 단위 | **역지오코딩 계층: 국가 · 시/도 · 시/군/구 · 동/읍/면 · 도로명 · 우편번호** (Nominatim→BigDataCloud, 10분 캐시) |
 | 궤적 | 경로선 | **타임라인 재생 스크러버 · 속도/정확도 스파크라인 · 동 전환 · GPX/KML/JSON/CSV 내보내기** |
 | 요금 | 플랜·크레딧 | + **프로모 코드**(`ADMIN2013`·`GIP2026`·`NEIGHBOR`, 관리자 발급) · 만료일 표시 |
@@ -35,8 +46,12 @@ Next.js 14 (App Router) · TypeScript · Tailwind · Prisma/PostgreSQL · Auth.j
 
 `standalone-preview.html`을 브라우저로 열면 됩니다. (서버·DB 불필요)
 
-- 첫 화면에서 **접속 암호 `20130320`** 을 입력합니다. **05 · ADMIN** 탭에서 같은 암호로 관리자 콘솔을 열 수 있습니다. 통과 상태는 `sessionStorage`에 저장되어
-  같은 탭에서는 다시 묻지 않고, 우측 상단 **🔒 LOCK** 버튼으로 즉시 다시 잠글 수 있습니다.
+- 첫 화면에서 **접속코드**를 입력하면 **접속 대기열** 화면으로 넘어갑니다. 티켓 번호·순번·신청 시각·상태가
+  표시되고 1.5초마다 자동으로 확인합니다. **05 · ADMIN** 탭에서 관리자 암호로 로그인해
+  **수락 / 프리미엄으로 수락 / 거절**을 누르면 대기 화면이 자동으로 열립니다.
+  통과 상태는 `sessionStorage`에 저장되어 같은 탭에서는 다시 묻지 않고, 우측 상단 **🔒 LOCK** 버튼으로 즉시 다시 잠글 수 있습니다.
+- 접속코드·관리자 암호는 이 저장소에 적지 않습니다. 배포 시 `.env`의 `SITE_ACCESS_CODE`·`ADMIN_PASSCODE`로
+  정하고, 화면에는 관리자 바로 로그인 버튼만 노출됩니다.
 - `DEMO GPS`를 누르면 3~7 m 정확도의 1 Hz 궤적이 생성되어 **ULTRA 10 m 락**, 지오펜스 진입/이탈,
   자동 Z19+ 추적을 바로 확인할 수 있습니다.
 - IP 조회는 공개 API(`ipwho.is → ipapi.co → geojs.io`)를 브라우저에서 직접 호출하며 모든 요청에
@@ -53,7 +68,7 @@ cp .env.example .env
 #   DATABASE_URL, AUTH_SECRET, SITE_ACCESS_CODE, (선택) ADMIN_PASSCODE 를 채웁니다.
 
 # 3) 데이터베이스 (PostgreSQL 14+)
-npx prisma migrate dev --name v3_admin_passcode_premium_lookups
+npx prisma migrate dev --name v310_access_queue_daily_quota
 npm run db:seed                  # ADMIN / DEMO / AGENT 계정 + 데모 그룹/지오펜스
 
 # 4) 개발 서버 (Next + Socket.IO 커스텀 서버)
@@ -74,23 +89,35 @@ npm start
 
 ---
 
-## 3. 접속 암호 (Site Entry Passcode)
+## 3. 접속코드 · 접속 대기열 (v3.1.0)
 
-- 기본 암호는 **`20130320`** 이며 `.env.example`의 `SITE_ACCESS_CODE="20130320"`로 정의됩니다.
-  배포 시 반드시 다른 값으로 바꾸세요.
-- **Next.js**: `/api/access-gate`
-  - `POST { code }` → 서버에서 상수 시간 비교 후 **HMAC-SHA256 서명 토큰**을 `HttpOnly` 쿠키
-    `gip_access`(12시간, `SameSite=Lax`, 프로덕션 `Secure`)로 설정합니다. 암호 원문은 클라이언트로
-    전송되지 않습니다.
-  - `GET` → 현재 세션의 잠금 상태, `DELETE` → 즉시 재잠금.
-  - `src/middleware.ts`가 `/api`, `_next`, `/unlock`, `standalone-preview.html`을 제외한 모든 페이지를
-    검사해 미통과 시 `/unlock?next=...`로 리다이렉트합니다.
-  - 시도 횟수는 IP당 분당 8회로 제한됩니다(429).
-- **standalone-preview.html**: 정적 파일이므로 서버가 없습니다. 암호의 **SHA-256 다이제스트**만
-  코드에 두고 `crypto.subtle`로 비교하며, 통과 시 `sessionStorage["gip:access:unlocked"]="1"`을
-  기록합니다. 🔒 LOCK 버튼은 이 값을 지우고 즉시 잠급니다.
+**흐름** — ① 접속코드 입력 → ② 접속 대기열(티켓 발급) → ③ 관리자 수락 → ④ 입장.
+
+- 접속코드는 `.env`의 `SITE_ACCESS_CODE`로 정하며 **저장소·README에 원문을 적지 않습니다.**
+  기본값도 `src/lib/site-access.ts`의 `defaultAccessCode()`(base64 상수)에 들어 있으므로 배포 시 반드시 교체하세요.
+- **Next.js**
+  - `POST /api/access-gate { code }` → 상수 시간 비교 후 `{ queueRequired: true }`만 돌려줍니다.
+    **접속코드만으로는 입장되지 않습니다.**
+  - `POST /api/access-queue { code, label? }` → 대기열 티켓(`GIP-Q-XXXXXX`)을 만들고 HttpOnly
+    `gip_queue` 쿠키에 기억합니다. 응답에 티켓·순번·대기 인원이 담깁니다.
+  - `GET /api/access-queue?ticket=` → 3초 폴링. 승인되면 **HMAC 서명 승인 토큰**을 `gip_approved`
+    쿠키(12시간)로 발급하고, 그때부터 미들웨어가 페이지를 통과시킵니다. 거절되면 대기 화면이 접속코드
+    화면으로 돌아갑니다.
+  - `POST /api/admin/access-queue { id | ids, action: approve | approve_premium | reject }` →
+    관리자 콘솔의 **접속 대기열** 탭이 호출합니다. `approve_premium`은 일일 한도를 30회로 올려 줍니다.
+    모든 결정은 `AdminAuditLog`에 남습니다.
+  - `src/middleware.ts`는 `gip_access` · `gip_approved` · `gip_admin` 중 하나가 유효하면 통과합니다.
+  - 시도 횟수는 IP당 분당 8회(접속코드)·10회(대기열)로 제한됩니다(429).
+- **관리자 바로 로그인** — `/unlock`과 대기 화면의 버튼으로 관리자 암호를 입력하면 대기열 없이
+  `/admin`으로 들어가고, 관리자 세션 동안은 사이트 잠금도 함께 통과합니다.
+- **저장소 폴백** — PostgreSQL이 없으면 대기열은 프로세스 메모리로 동작합니다(응답의 `storage: "memory"`).
+  운영에서는 `AccessQueueEntry` 테이블이 사용됩니다.
+- **standalone-preview.html** — 정적 파일이므로 서버가 없습니다. 접속코드의 **SHA-256 다이제스트**만
+  코드에 두고 `crypto.subtle`로 비교하며(미지원 환경은 base64 폴백), **평문 코드는 파일에 없습니다.**
+  대기열 티켓은 `localStorage["gip:standalone:queue:v1"]`에 저장되어 `BroadcastChannel`·`storage`
+  이벤트로 같은 브라우저의 관리자 콘솔과 즉시 동기화됩니다.
   - ⚠️ 정적 파일의 잠금은 화면 가림/오작동 방지용입니다. 소스를 읽으면 우회할 수 있으므로,
-    진짜 접근 제어가 필요하면 서버 버전(`/api/access-gate` + 미들웨어)을 사용하세요.
+    진짜 접근 제어가 필요한 운영은 서버 버전(`/api/access-gate` + `/api/access-queue` + 미들웨어)을 쓰세요.
 
 ---
 
@@ -132,13 +159,18 @@ npm start
 | --- | --- | --- | --- |
 | 월 가격(표시) | ₩0 | ₩9,900 | ₩29,000 |
 | 가입 보너스 | 100 (시작) | +500 | +2,500 |
-| 일일 IP 조회 | 20회 | 무제한 | 무제한 |
+| **일일 IP 추적** | **10회** | **30회** | **30회** |
 | 배치 분석 | 3개 | 15개 | 50개 |
 | 지오펜스 | 3개 | 25개 | 무제한 |
 | 웨이포인트 | 10개 | 100개 | 무제한 |
 | 내보내기 | JSON | JSON·CSV | JSON·CSV 전체 |
 | ULTRA 10 m 엔진 | 지원 | 지원 | **우선 엔진** |
 
+- **일일 IP 추적 한도(v3.1.0)** — FREE 10회, 프리미엄(PRO/PREMIUM+) 30회. 헤더와 대시보드 HUD에
+  `오늘 IP 추적: N / 10회`(프리미엄이면 `N / 30회 · 프리미엄`)로 표시됩니다. 한도를 다 쓰면
+  `오늘 IP 추적 한도(10회)를 모두 사용했어요. 프리미엄(30회) 또는 관리자 승인이 필요해요.`로 차단되고,
+  관리자는 프리미엄 부여(30회) 또는 일일 사용량 초기화(`resetUsage`)로 풀어 줄 수 있습니다.
+  한도는 `/api/ip/analyze` · `/api/ip/batch` · `/api/ip/intel?mode=lookup`에서 서버가 강제합니다.
 - IP 1건 조회 = **1 크레딧**. 배치 실패 건은 크레딧이 자동 환급됩니다(REFUND).
 - 플랜 보너스는 **플랜별 1회**만 지급됩니다(강등→재업그레이드 파밍 방지).
 - 일일 카운터는 UTC 자정에 리셋되며 `usageDate`로 지연 롤오버됩니다.
@@ -153,7 +185,8 @@ npm start
 관리자 콘솔에는 **두 개의 독립된 문**이 있습니다.
 
 1. DB `users.role = ADMIN` 인 계정으로 로그인했을 때, 그리고
-2. **관리자 암호 `20130320`** 을 `/admin` 화면에서 입력했을 때 (`ADMIN_PASSCODE` 환경변수로 변경 가능).
+2. **관리자 암호**를 `/admin` 또는 `/unlock`의 관리자 바로 로그인에서 입력했을 때
+   (`ADMIN_PASSCODE` 환경변수로 변경 가능).
 
 암호는 서버에서만 검증되고, 브라우저에는 **HMAC 서명된 HttpOnly 쿠키(`gip_admin`, 8시간)** 만 저장됩니다.
 `/api/admin/*` 는 두 방식 중 하나를 `requireAdminAccess()` 로 받아들이며, 암호 세션은 감사 로그에
@@ -161,6 +194,7 @@ npm start
 
 | 탭 | 내용 |
 | --- | --- |
+| **접속 대기열** | **대기 중 티켓 목록(티켓·닉네임·신청 시각·순번·상태) → 수락 / 프리미엄으로 수락 / 거절 / 전체 수락** · 5초 자동 새로고침 |
 | 개요 | 회원·접속·그룹·API 통계, 플랜별 분포, 7일 가입 추이 |
 | 회원 | 검색·플랜/상태 필터, 플랜 즉시 변경, 정지, 상세 인스펙터 |
 | 프리미엄·크레딧 | **일괄 프리미엄 부여**(플랜·7/30/90/365일/평생·대상 필터), 일괄 크레딧, 전체 원장 |
@@ -197,7 +231,10 @@ npm start
 
 | 메서드 | 경로 | 설명 |
 | --- | --- | --- |
-| GET/POST/DELETE | `/api/access-gate` | 잠금 상태 / 암호 검증·쿠키 / 재잠금 |
+| GET/POST/DELETE | `/api/access-gate` | 잠금 상태 / 접속코드 검증(→ 대기열 필요) / 재잠금 |
+| GET/POST/DELETE | `/api/access-queue` | 대기열 티켓 상태 폴링(승인 시 `gip_approved`) / 등록 / 나가기 |
+| GET/POST | `/api/admin/access-queue` | 대기열 목록 / 수락·프리미엄 수락·거절(단건·일괄) |
+| GET | `/api/ip/quota` | `오늘 IP 추적: N / 10회`(프리미엄 30회) 현재 한도 |
 | GET | `/api/ip/me` | 방문자 IPv4·IPv6·Geo·ISP·ASN |
 | POST | `/api/ip/analyze` | 단일 IP 분석 + 행정구역 계층 + 조회 기록 |
 | POST | `/api/ip/batch` | 다중 IP(최대 50) + 거리 행렬 + 동/읍/면 보강 |
@@ -214,9 +251,9 @@ npm start
 | GET/POST | `/api/geofences/[id]/events` | 이벤트 조회/기록 |
 | GET/POST | `/api/waypoints` | 웨이포인트 목록/저장 |
 | PATCH/DELETE | `/api/waypoints/[id]` | 수정/삭제 |
-| GET/POST/DELETE | `/api/admin/auth` | 관리자 암호 로그인(20130320)·상태·잠금 |
+| GET/POST/DELETE | `/api/admin/auth` | 관리자 암호 로그인·상태·잠금 |
 | GET | `/api/admin/users` | 회원 검색·플랜/VIP/프리미엄 필터 |
-| GET/PATCH/DELETE | `/api/admin/users/[id]` | **전체 인스펙터**(조회·지오펜스·그룹·감사) / 프리미엄 기간·VIP·메모 편집 / 삭제 |
+| GET/PATCH/DELETE | `/api/admin/users/[id]` | **전체 인스펙터**(조회·지오펜스·그룹·감사) / 프리미엄 기간·VIP·메모·일일 한도·`resetUsage` 편집 / 삭제 |
 | POST | `/api/admin/premium` | 일괄 프리미엄 부여·해제(플랜·기간·필터) |
 | GET/POST | `/api/admin/credits` | 플랜·크레딧 통계 / 일괄 지급 |
 | GET/POST | `/api/admin/promos` | 프로모 코드 목록 / 발급 |
@@ -224,7 +261,7 @@ npm start
 | GET | `/api/admin/export` | 전체 JSON/CSV 리포트 |
 | GET | `/api/admin/audit-logs` | 감사 로그 |
 | GET | `/api/admin/stats`, `/api/admin/logs`, `/api/admin/status` | 대시보드/로그/헬스 |
-| GET | `/api/settings` | 런타임 설정(버전 3.0.0, 기능 플래그) |
+| GET | `/api/settings` | 런타임 설정(버전 3.1.0, 기능 플래그: `accessQueue`·`dailyIpQuota`) |
 
 인증·그룹·위치 공유 API는 v1.1.0과 동일합니다. 응답은 `{ ok, data }` 또는 `{ ok:false, error:{code,message} }`.
 
@@ -248,6 +285,8 @@ AdminAuditLog      actorId, actorEmail, action, targetType, targetId, before/aft
 Geofence           userId, name, lat/lng, radiusM, color, active
 GeofenceEvent      geofenceId, userId, type, lat/lng, distanceM, accuracy, source
 Waypoint           userId, name, lat/lng, accuracy, source, note
+AccessQueueEntry   id(GIP-Q-XXXXXX), label, ip, userAgent, status(PENDING|APPROVED|REJECTED),
+                   premium, decidedBy, decidedAt, note, createdAt
 ```
 
 ---
@@ -258,8 +297,8 @@ Waypoint           userId, name, lat/lng, accuracy, source, note
 | --- | --- | --- |
 | `DATABASE_URL` | `postgresql://...` | PostgreSQL 접속 문자열 |
 | `AUTH_SECRET` | `openssl rand -base64 32` | Auth.js + 접속 토큰 HMAC 서명 |
-| `SITE_ACCESS_CODE` | `20130320` | 사이트 진입 암호 |
-| `ADMIN_PASSCODE` | `20130320` | 관리자 콘솔 암호(서버 전용) |
+| `SITE_ACCESS_CODE` | (필수 · 저장소에 미기재) | 사이트 접속코드 — 입력 후 관리자 수락 필요 |
+| `ADMIN_PASSCODE` | (필수 · 저장소에 미기재) | 관리자 콘솔 암호(서버 전용) · 대기열 우회 |
 | `ADMIN_TOKEN_SECRET` | `AUTH_SECRET` 폴백 | 관리자 세션 쿠키 HMAC 키 |
 | `AUTH_URL` | `http://localhost:3000` | Auth.js URL |
 | `NEXT_PUBLIC_APP_URL` | `http://localhost:3000` | 메일 링크/절대 URL |
@@ -277,10 +316,12 @@ src/
     api/            access-gate, billing/*, ip/{me,analyze,batch}, geofences/*, waypoints/*,
                     admin/*, auth/*, groups/*, location/*, settings, users/*
     admin/ dashboard/ pricing/ unlock/ settings/ groups/ join/ login/ register/
-  components/       AdminClient, DashboardClient, PricingClient, UnlockClient, GlobalMap,
-                    BillingCenter, BatchPanel, GeofencePanel, WaypointsPanel, TopBar, BootScreen …
-  lib/              plans, billing, access(게스트 한도), site-access(암호), access-token(서명),
-                    audit, geofence, csv, geo(ULTRA 엔진), usePrecisionTracking, ip, with-api …
+  components/       AdminClient, AccessQueuePanel, DashboardClient, PricingClient, UnlockClient(대기열),
+                    QuotaMeter, GlobalMap, BillingCenter, BatchPanel, GeofencePanel, WaypointsPanel,
+                    TopBar, BootScreen …
+  lib/              plans(10/30 한도), quota(일일 쿼터), access(게스트·방문자 한도), access-queue(대기열),
+                    site-access(접속코드), access-token(서명·승인 토큰), billing, audit, geofence, csv,
+                    geo(ULTRA 엔진), usePrecisionTracking, ip, with-api …
   middleware.ts     페이지 진입 잠금
 prisma/             schema.prisma(v2), seed.ts
 scripts/            verify_project.py, http_smoke_test.sh, preview_test_report.json
@@ -289,15 +330,15 @@ standalone-preview.html  ← public/standalone-preview.html 과 항상 동일
 
 ---
 
-## 12. 검증 (v3.0.0 빌드에서 실제 수행)
+## 12. 검증 (v3.1.0 빌드에서 실제 수행)
 
 | 항목 | 결과 |
 | --- | --- |
 | `npx tsc --noEmit` | **오류 0** |
 | `npx next build` | **성공** · 페이지 14개 · API 라우트 55개(72 엔드포인트) |
-| `python3 scripts/verify_project.py` | **70/70 통과** — 암호 인증·프리미엄 부여·인스펙터·역지오코딩·Z22·GPX/KML·프로모·미리보기 v3 |
-| `standalone-preview.html` jsdom 런타임 | **41/41 통과** — 진입 암호, 관리자 암호(오답 거부/`20130320`), 프리미엄 부여·해제, 5탭 인스펙터, 일괄 프리미엄/크레딧, 공지 배너, JSON/CSV 내보내기, 타겟·지도 클릭·배치 동 표시, ULTRA 락, Z19+/Z22, 궤적 재생·동 전환, GPX/KML/JSON/CSV, 지오펜스, 프로모 |
-| 실서버 HTTP (`scripts/http_smoke_test.sh`) | **68/68 통과** — `/api/admin/auth`(오답 401/정답 200·`gip_admin` 쿠키/잠금 401), 관리자 API 미인증 401, `/api/geocode/reverse`(200/422), `/api/ip/intel`, `/api/ip/history`, `/api/system/announcement`, 진입 암호 307→200, `/admin` 200 |
+| `python3 scripts/verify_project.py` | **85/85 통과** — 접속코드·대기열·관리자 수락·10/30 쿼터·평문 비밀번호 비노출 |
+| `standalone-preview.html` jsdom 런타임 | **44/44 통과** — 접속코드→대기열 티켓, 관리자 수락/프리미엄 수락/거절, 대기 화면 자동 입장, FREE 10회 차단→프리미엄 30회 허용, 관리자 바로 로그인, 배치·지오펜스·내보내기 회귀 (SubtleCrypto·base64 폴백 두 경로 모두) |
+| 실서버 HTTP (`scripts/http_smoke_test.sh`) | **통과** — `/api/access-gate`(접속코드 → `queueRequired`), `/api/access-queue`(티켓·폴링·승인 쿠키), `/api/admin/access-queue`(미인증 401 · 수락/프리미엄/거절), `/api/admin/auth`, 일일 10회 차단, 관리자 API 미인증 401, 진입 307→승인 200, `/admin` 200 |
 | 실측 | Nominatim 역지오코딩 · 8.8.8.8 PTR(`dns.google`) · TCP RTT 측정 · 배치 3개 분석 성공 |
 
 **환경상 검증하지 못한 것(정직한 범위 · 아래 항목은 미실행/미확인)**
@@ -327,7 +368,9 @@ standalone-preview.html  ← public/standalone-preview.html 과 항상 동일
 | 증상 | 확인 |
 | --- | --- |
 | 페이지가 `/unlock`으로 계속 이동 | `SITE_ACCESS_CODE` 확인, 쿠키 차단/시크릿 모드 여부, 12시간 만료 |
-| `standalone-preview.html`에서 잠금이 안 풀림 | `20130320` 입력, `sessionStorage` 차단 여부(시크릿 모드) |
+| `standalone-preview.html`에서 잠금이 안 풀림 | 접속코드 입력 → **05 · ADMIN** 탭에서 관리자 로그인 후 대기열 수락, `localStorage`/`BroadcastChannel` 차단 여부(시크릿 모드) |
+| 관리자 수락 후에도 입장이 안 됨 | 대기 화면이 3초마다 폴링합니다. `gip_approved` 쿠키 차단 여부·12시간 만료 확인 |
+| `오늘 IP 추적 한도` 차단 | FREE 10회 소진 → 프리미엄(30회) 부여 또는 관리자 `resetUsage` |
 | 지도가 안 뜸 | CDN 차단 → `지도 없이 계속`, IP/텔레메트리는 정상 동작 |
 | GPS가 안 됨 | `file://`·`http://`에서는 브라우저가 차단 → `DEMO GPS` 사용 |
 | IP 조회 실패 | 광고 차단기/방화벽, 6초 타임아웃, `IP_PROVIDER_ORDER` 확인 |
@@ -336,4 +379,4 @@ standalone-preview.html  ← public/standalone-preview.html 과 항상 동일
 
 ---
 
-© GLOBAL IP TRACKER v3.0.0 · AUTHORIZED USE ONLY
+© GLOBAL IP TRACKER v3.1.0 · AUTHORIZED USE ONLY

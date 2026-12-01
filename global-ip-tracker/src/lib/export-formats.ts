@@ -37,14 +37,14 @@ export function buildGpx(input: RouteExportInput): string {
   const lines: string[] = [];
   lines.push('<?xml version="1.0" encoding="UTF-8"?>');
   lines.push(
-    '<gpx version="1.1" creator="GLOBAL IP TRACKER v3.0.0" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gip="https://global-ip-tracker.local/gpx/1">',
+    '<gpx version="1.1" creator="GLOBAL IP TRACKER v3.1.0" xmlns="http://www.topografix.com/GPX/1/1" xmlns:gip="https://global-ip-tracker.local/gpx/1">',
   );
   lines.push("  <metadata>");
   lines.push(`    <name>${xmlEscape(name)}</name>`);
   lines.push(`    <time>${isoOf(Date.now())}</time>`);
   lines.push(
     `    <desc>${xmlEscape(
-      `GLOBAL IP TRACKER v3.0.0 route export${simulated ? " (SIMULATED GPS — not a real position)" : ""}`,
+      `GLOBAL IP TRACKER v3.1.0 route export${simulated ? " (SIMULATED GPS — not a real position)" : ""}`,
     )}</desc>`,
   );
   lines.push("  </metadata>");
@@ -89,7 +89,7 @@ export function buildKml(input: RouteExportInput): string {
   lines.push(`    <name>${xmlEscape(`GLOBAL IP TRACKER · ${name}`)}</name>`);
   lines.push(
     `    <description>${xmlEscape(
-      `v3.0.0 route export · ${points.length} points${simulated ? " · SIMULATED GPS" : ""}`,
+      `v3.1.0 route export · ${points.length} points${simulated ? " · SIMULATED GPS" : ""}`,
     )}</description>`);
   lines.push('    <Style id="gip-track"><LineStyle><color>ff22d3ee</color><width>3</width></LineStyle></Style>');
   for (const point of waypoints) {
@@ -120,7 +120,7 @@ export function buildRouteJson(input: RouteExportInput): string {
   return JSON.stringify(
     {
       app: "GLOBAL IP TRACKER",
-      version: "3.0.0",
+      version: "3.1.0",
       kind: "trajectory",
       name: input.name,
       plan: input.plan ?? "GUEST",
