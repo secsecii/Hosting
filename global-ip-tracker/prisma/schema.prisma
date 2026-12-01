@@ -1,0 +1,441 @@
+// GLOBAL IP TRACKER — Prisma schema (v3.0.0)
+// PostgreSQL 14+ / 15+ / 16+ / 17+ / 18+
+//   npx prisma migrate dev --name v3_admin_passcode_premium_lookups
+//   npm run db:seed
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum Role {
+  USER
+  ADMIN
+}
+
+enum MemberRole {
+  OWNER
+  ADMIN
+  MEMBER
+}
+
+/// Subscription tier. Mirrors src/lib/plans.ts (PLANS).
+enum Plan {
+  FREE
+  PRO
+  PREMIUM_PLUS
+}
+
+/// Why a credit transaction happened. Positive amount = grant, negative = spend.
+enum CreditReason {
+  SIGNUP_BONUS
+  PLAN_BONUS
+  PURCHASE
+  USAGE
+  ADMIN_GRANT
+  ADMIN_DEDUCT
+  REFUND
+}
+
+enum GeofenceEventType {
+  ENTER
+  EXIT
+}
+
+model User {
+  id            String    @id @default(cuid())
+  name          String?
+  nickname      String    @unique
+  email         String    @unique
+  emailVerified DateTime?
+  image         String?
+  passwordHash  String?
+  role          Role      @default(USER)
+  blocked       Boolean   @default(false)
+  lastLoginAt   DateTime?
+
+  // --- v2 billing / entitlements -------------------------------------------
+  plan          Plan      @default(FREE)
+  credits       Int       @default(100)
+  /// 0 means unlimited (never used for FREE)
+  dailyLimit    Int       @default(20)
+  usedToday     Int       @default(0)
+  /// UTC date (00:00) that usedToday belongs to; rolled over lazily.
+  usageDate     DateTime?
+  isSuspended   Boolean   @default(false)
+  planUpdatedAt DateTime?
+  premiumSince  DateTime?
+
+  // --- v3 entitlements / admin controls ------------------------------------
+  /// When a time-limited premium grant ends. null = no expiry (lifetime / free).
+  premiumExpiresAt DateTime?
+  /// Admin badges surfaced next to the nickname.
+  isVip         Boolean   @default(false)
+  isVerified    Boolean   @default(false)
+  /// Admin-only memo (never shown to the user).
+  adminNote     String?   @db.VarChar(500)
+  /// Denormalised client metadata captured at login / last request.
+  lastIp        String?   @db.VarChar(64)
+  lastUserAgent String?   @db.VarChar(300)
+
+  createdAt     DateTime  @default(now())
+  updatedAt     DateTime  @updatedAt
+
+  accounts    Account[]
+  sessions    Session[]
+  memberships GroupMember[]
+  ownedGroups Group[]        @relation("GroupOwner")
+  messages    Message[]
+  locations   GroupLocation[]
+  apiLogs     ApiLog[]
+  errorLogs   ErrorLog[]
+  creditTx    CreditTransaction[] @relation("CreditOwner")
+  creditGrants CreditTransaction[] @relation("CreditActor")
+  adminAudits AdminAuditLog[]    @relation("AuditActor")
+  geofences   Geofence[]
+  geofenceEvents GeofenceEvent[]
+  waypoints   Waypoint[]
+  lookups     LookupLog[]
+  promoRedemptions PromoRedemption[]
+
+  @@index([role])
+  @@index([plan])
+  @@index([createdAt])
+  @@map("users")
+}
+
+model Account {
+  id                String  @id @default(cuid())
+  userId            String
+  type              String
+  provider          String
+  providerAccountId String
+  refresh_token     String? @db.Text
+  access_token      String? @db.Text
+  expires_at        Int?
+  token_type        String?
+  scope             String?
+  id_token          String? @db.Text
+  session_state     String?
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([provider, providerAccountId])
+  @@index([userId])
+  @@map("accounts")
+}
+
+model Session {
+  id           String   @id @default(cuid())
+  sessionToken String   @unique
+  userId       String
+  expires      DateTime
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@map("sessions")
+}
+
+model VerificationToken {
+  identifier String
+  token      String   @unique
+  expires    DateTime
+
+  @@unique([identifier, token])
+  @@map("verification_tokens")
+}
+
+model Group {
+  id          String   @id @default(cuid())
+  name        String   @db.VarChar(60)
+  description String?  @db.VarChar(240)
+  inviteCode  String   @unique @db.VarChar(16)
+  ownerId     String
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  owner     User            @relation("GroupOwner", fields: [ownerId], references: [id], onDelete: Cascade)
+  members   GroupMember[]
+  messages  Message[]
+  locations GroupLocation[]
+
+  @@index([ownerId])
+  @@index([name])
+  @@map("groups")
+}
+
+model GroupMember {
+  id       String     @id @default(cuid())
+  groupId  String
+  userId   String
+  role     MemberRole @default(MEMBER)
+  joinedAt DateTime   @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([userId])
+  @@map("group_members")
+}
+
+model GroupLocation {
+  id        String   @id @default(cuid())
+  groupId   String
+  userId    String
+  latitude  Float
+  longitude Float
+  accuracy  Float?
+  sharing   Boolean  @default(false)
+  updatedAt DateTime @updatedAt
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User  @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([groupId, userId])
+  @@index([groupId, updatedAt])
+  @@map("group_locations")
+}
+
+model Message {
+  id        String   @id @default(cuid())
+  groupId   String
+  userId    String?
+  content   String   @db.VarChar(2000)
+  kind      String   @default("CHAT") @db.VarChar(16)
+  createdAt DateTime @default(now())
+
+  group Group @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  user  User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([groupId, createdAt])
+  @@map("messages")
+}
+
+model ApiLog {
+  id        String   @id @default(cuid())
+  endpoint  String   @db.VarChar(160)
+  method    String   @db.VarChar(10)
+  status    Int
+  latencyMs Int      @default(0)
+  ip        String?  @db.VarChar(64)
+  userId    String?
+  userAgent String?  @db.VarChar(300)
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([endpoint])
+  @@map("api_logs")
+}
+
+model ErrorLog {
+  id        String   @id @default(cuid())
+  message   String   @db.Text
+  stack     String?  @db.Text
+  path      String?  @db.VarChar(200)
+  method    String?  @db.VarChar(10)
+  userId    String?
+  createdAt DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@map("error_logs")
+}
+
+model Setting {
+  key       String   @id
+  value     String   @db.Text
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}
+
+/// Ledger of every credit grant or spend. balanceAfter makes the history auditable
+/// without replaying the whole table.
+model CreditTransaction {
+  id           String       @id @default(cuid())
+  userId       String
+  /// Admin who performed the change (null for self-service actions).
+  actorId      String?
+  amount       Int
+  balanceAfter Int
+  reason       CreditReason
+  plan         Plan?
+  note         String?      @db.VarChar(240)
+  createdAt    DateTime     @default(now())
+
+  user  User  @relation("CreditOwner", fields: [userId], references: [id], onDelete: Cascade)
+  actor User? @relation("CreditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([userId, createdAt])
+  @@index([createdAt])
+  @@index([reason])
+  @@map("credit_transactions")
+}
+
+/// Immutable record of every admin-side mutation (plan, role, credits, suspension).
+model AdminAuditLog {
+  id          String   @id @default(cuid())
+  actorId     String?
+  actorEmail  String   @db.VarChar(190)
+  action      String   @db.VarChar(80)
+  targetType  String   @db.VarChar(40)
+  targetId    String?  @db.VarChar(64)
+  targetLabel String?  @db.VarChar(190)
+  before      Json?
+  after       Json?
+  note        String?  @db.VarChar(300)
+  ip          String?  @db.VarChar(64)
+  createdAt   DateTime @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([action])
+  @@index([targetId])
+  @@map("admin_audit_logs")
+}
+
+/// A circular area watched by one user. Radius is clamped to 10–1000 m
+/// (the ULTRA-EXACT scale this app targets).
+model Geofence {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String   @db.VarChar(40)
+  latitude  Float
+  longitude Float
+  radiusM   Int      @default(100)
+  color     String   @default("#22d3ee") @db.VarChar(16)
+  active    Boolean  @default(true)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user   User            @relation(fields: [userId], references: [id], onDelete: Cascade)
+  events GeofenceEvent[]
+
+  @@index([userId, createdAt])
+  @@map("geofences")
+}
+
+/// Append-only enter/exit history produced by the client-side evaluator.
+model GeofenceEvent {
+  id         String            @id @default(cuid())
+  geofenceId String
+  userId     String
+  type       GeofenceEventType
+  latitude   Float
+  longitude  Float
+  distanceM  Float?
+  accuracy   Float?
+  source     String            @default("GPS") @db.VarChar(16)
+  occurredAt DateTime          @default(now())
+
+  geofence Geofence @relation(fields: [geofenceId], references: [id], onDelete: Cascade)
+  user     User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([geofenceId, occurredAt])
+  @@index([userId, occurredAt])
+  @@map("geofence_events")
+}
+
+/// One analysed IP (or a reverse-geocoded GPS position) per row — the personal
+/// lookup history the admin inspector and the dashboard timeline read from.
+model LookupLog {
+  id           String   @id @default(cuid())
+  userId       String?
+  ip           String   @db.VarChar(64)
+  version      Int      @default(4)
+  country      String?  @db.VarChar(80)
+  countryCode  String?  @db.VarChar(4)
+  region       String?  @db.VarChar(120)
+  city         String?  @db.VarChar(120)
+  district     String?  @db.VarChar(120)
+  neighborhood String?  @db.VarChar(120)
+  road         String?  @db.VarChar(160)
+  postal       String?  @db.VarChar(24)
+  latitude     Float?
+  longitude    Float?
+  timezone     String?  @db.VarChar(64)
+  isp          String?  @db.VarChar(160)
+  org          String?  @db.VarChar(160)
+  asn          String?  @db.VarChar(32)
+  riskScore    Int      @default(0)
+  vpn          Boolean  @default(false)
+  proxy        Boolean  @default(false)
+  hosting      Boolean  @default(false)
+  /// ANALYZE | IP_ME | BATCH | GPS | MAP_CLICK
+  source       String   @default("ANALYZE") @db.VarChar(16)
+  createdAt    DateTime @default(now())
+
+  user User? @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@index([ip, createdAt])
+  @@index([createdAt])
+  @@map("lookup_logs")
+}
+
+/// Redeemable promo / gift code issued by an admin (or the built-in ADMIN2013).
+model PromoCode {
+  id        String    @id @default(cuid())
+  code      String    @unique @db.VarChar(40)
+  plan      Plan?
+  credits   Int       @default(0)
+  /// 0 = unlimited redemptions.
+  maxUses   Int       @default(0)
+  uses      Int       @default(0)
+  /// Days of premium granted when a plan is attached; 0 = lifetime.
+  durationDays Int    @default(30)
+  active    Boolean   @default(true)
+  expiresAt DateTime?
+  note      String?   @db.VarChar(240)
+  createdAt DateTime  @default(now())
+
+  redemptions PromoRedemption[]
+
+  @@index([active, expiresAt])
+  @@map("promo_codes")
+}
+
+model PromoRedemption {
+  id        String   @id @default(cuid())
+  promoId   String
+  userId    String
+  credits   Int      @default(0)
+  plan      Plan?
+  createdAt DateTime @default(now())
+
+  promo PromoCode @relation(fields: [promoId], references: [id], onDelete: Cascade)
+  user  User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([promoId, userId])
+  @@index([userId, createdAt])
+  @@map("promo_redemptions")
+}
+
+/// Named location bookmark (current GPS fix, analysed IP, or any coordinate).
+model Waypoint {
+  id        String   @id @default(cuid())
+  userId    String
+  name      String   @db.VarChar(40)
+  latitude  Float
+  longitude Float
+  accuracy  Float?
+  source    String   @default("GPS") @db.VarChar(16)
+  note      String?  @db.VarChar(200)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+  @@map("waypoints")
+}

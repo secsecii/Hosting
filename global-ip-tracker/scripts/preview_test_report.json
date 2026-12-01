@@ -1,0 +1,274 @@
+{
+  "ok": true,
+  "passed": 52,
+  "total": 52,
+  "failed": [],
+  "downloads": [
+    "gip-batch-1796079633337.csv",
+    "gip-report-1796079633359.csv",
+    "gip-telemetry-2026-11-30T23-00-33-384Z.json"
+  ],
+  "fetchCalls": 6,
+  "results": [
+    {
+      "name": "entry lock screen visible on first visit",
+      "ok": true,
+      "detail": "lock overlay visible"
+    },
+    {
+      "name": "wrong passcode rejected",
+      "ok": true,
+      "detail": "접속 암호가 올바르지 않습니다."
+    },
+    {
+      "name": "correct passcode (20130320) unlocks",
+      "ok": true,
+      "detail": "gate hidden"
+    },
+    {
+      "name": "unlock state stored in sessionStorage",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "FREE plan badge",
+      "ok": true,
+      "detail": "FREE PLAN"
+    },
+    {
+      "name": "starting credits 100",
+      "ok": true,
+      "detail": "100"
+    },
+    {
+      "name": "plan cards rendered (3)",
+      "ok": true,
+      "detail": "3"
+    },
+    {
+      "name": "pack cards rendered (3)",
+      "ok": true,
+      "detail": "3"
+    },
+    {
+      "name": "DEMO GPS reaches ULTRA grade",
+      "ok": true,
+      "detail": "grade=SIMULATED"
+    },
+    {
+      "name": "ULTRA lock banner active",
+      "ok": true,
+      "detail": "ULTRA LOCK · DEMO · ±6m"
+    },
+    {
+      "name": "HDOP estimate shown",
+      "ok": true,
+      "detail": "1.2"
+    },
+    {
+      "name": "Kalman gain shown",
+      "ok": true,
+      "detail": "0.20"
+    },
+    {
+      "name": "signal bars shown",
+      "ok": true,
+      "detail": "ULTRA 4/5"
+    },
+    {
+      "name": "ultra 10m ring added to map",
+      "ok": true,
+      "detail": "ring layer check via DOM drawing is stubbed"
+    },
+    {
+      "name": "tracking metrics update",
+      "ok": true,
+      "detail": "fixes=22"
+    },
+    {
+      "name": "auto-follow lifts camera to Z19+",
+      "ok": true,
+      "detail": "Z 19.4"
+    },
+    {
+      "name": "Z21 preset applies",
+      "ok": true,
+      "detail": "Z 21.0"
+    },
+    {
+      "name": "zoom out steps down one level",
+      "ok": true,
+      "detail": "Z 20.0"
+    },
+    {
+      "name": "topbar Z19+ button zooms",
+      "ok": true,
+      "detail": "Z 19.4"
+    },
+    {
+      "name": "geofence created",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "geofence badge count",
+      "ok": true,
+      "detail": "1/3"
+    },
+    {
+      "name": "geofence enter/exit logged while walking",
+      "ok": true,
+      "detail": "events=1"
+    },
+    {
+      "name": "third FREE geofence created",
+      "ok": true,
+      "detail": "3"
+    },
+    {
+      "name": "FREE geofence limit enforced (3)",
+      "ok": true,
+      "detail": "3"
+    },
+    {
+      "name": "geofence delete works",
+      "ok": true,
+      "detail": "2"
+    },
+    {
+      "name": "waypoint saved",
+      "ok": true,
+      "detail": "1"
+    },
+    {
+      "name": "waypoint badge",
+      "ok": true,
+      "detail": "1 SAVED"
+    },
+    {
+      "name": "batch count tracks input",
+      "ok": true,
+      "detail": "3 / 3 IP"
+    },
+    {
+      "name": "batch table rendered",
+      "ok": true,
+      "detail": "3"
+    },
+    {
+      "name": "batch distance matrix filled",
+      "ok": true,
+      "detail": "3"
+    },
+    {
+      "name": "batch pins on map",
+      "ok": true,
+      "detail": "3 PINS"
+    },
+    {
+      "name": "PRO upgrade applies",
+      "ok": true,
+      "detail": "PRO PLAN"
+    },
+    {
+      "name": "PRO bonus credits granted (+500)",
+      "ok": true,
+      "detail": "597"
+    },
+    {
+      "name": "PRO batch badge 15",
+      "ok": true,
+      "detail": "MAX 15"
+    },
+    {
+      "name": "plan cards mark current",
+      "ok": true,
+      "detail": "PRO"
+    },
+    {
+      "name": "credit pack purchase credits balance",
+      "ok": true,
+      "detail": "597 → 2247"
+    },
+    {
+      "name": "transaction history lists usage",
+      "ok": true,
+      "detail": "4"
+    },
+    {
+      "name": "PRO unlocks batch CSV export",
+      "ok": true,
+      "detail": "gip-batch-1796079633337.csv"
+    },
+    {
+      "name": "full report CSV export",
+      "ok": true,
+      "detail": "gip-batch-1796079633337.csv,gip-report-1796079633359.csv"
+    },
+    {
+      "name": "telemetry JSON export",
+      "ok": true,
+      "detail": "gip-batch-1796079633337.csv,gip-report-1796079633359.csv,gip-telemetry-2026-11-30T23-00-33-384Z.json"
+    },
+    {
+      "name": "admin denied before DEMO ADMIN MODE",
+      "ok": true,
+      "detail": "denied=none, body=none"
+    },
+    {
+      "name": "admin console opens",
+      "ok": true,
+      "detail": "block"
+    },
+    {
+      "name": "admin user table rows",
+      "ok": true,
+      "detail": "6"
+    },
+    {
+      "name": "admin stats cards",
+      "ok": true,
+      "detail": "4"
+    },
+    {
+      "name": "admin credit grant records audit log",
+      "ok": true,
+      "detail": "before=0 after=1"
+    },
+    {
+      "name": "admin plan change applies",
+      "ok": true,
+      "detail": "PREMIUM_PLUS"
+    },
+    {
+      "name": "admin suspend toggles account",
+      "ok": true,
+      "detail": "suspended badge present"
+    },
+    {
+      "name": "bulk credit grant produces audit entry",
+      "ok": true,
+      "detail": "4"
+    },
+    {
+      "name": "lock button re-locks the site",
+      "ok": true,
+      "detail": "gate visible"
+    },
+    {
+      "name": "lock clears session flag",
+      "ok": true,
+      "detail": "null"
+    },
+    {
+      "name": "re-unlock with passcode works",
+      "ok": true,
+      "detail": "gate hidden"
+    },
+    {
+      "name": "no uncaught page errors",
+      "ok": true,
+      "detail": ""
+    }
+  ]
+}
