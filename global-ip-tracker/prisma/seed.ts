@@ -207,7 +207,7 @@ async function main() {
   GROUP  ${group.name} · invite ${group.inviteCode}
   FENCE  ${fence.name} · ${fence.radiusM} m
   PROMO  ADMIN2013 · GIP2026 · NEIGHBOR
-  ADMIN CONSOLE  /admin → passcode 20130320 (or ADMIN_PASSCODE)
+  ADMIN CONSOLE  /admin → ADMIN_PASSCODE
   ────────────────────────────────────────────────
   Change these passwords before deploying.
   `);

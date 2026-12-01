@@ -1,10 +1,10 @@
 {
   "ok": true,
-  "passed": 44,
-  "total": 44,
+  "passed": 46,
+  "total": 46,
   "failed": [],
-  "ranAt": "2026-12-01T08:36:57.871Z",
-  "html": "../standalone-preview.html",
+  "ranAt": "2026-12-01T08:49:44.554Z",
+  "html": "standalone-preview.html",
   "results": [
     {
       "name": "entry gate visible before unlock",
@@ -34,7 +34,7 @@
     {
       "name": "queue ticket id issued",
       "ok": true,
-      "detail": "GIP-Q-MRCE2V"
+      "detail": "GIP-Q-U3S23D"
     },
     {
       "name": "queue shows position",
@@ -49,7 +49,7 @@
     {
       "name": "queue shows requested time",
       "ok": true,
-      "detail": "17시 36분 48초"
+      "detail": "17시 49분 35초"
     },
     {
       "name": "queue shows FREE quota 10회",
@@ -79,7 +79,7 @@
     {
       "name": "access queue panel lists the waiting ticket",
       "ok": true,
-      "detail": "티켓닉네임신청순번상태결정GIP-Q-MRCE2VKEYUM17시 36분 48초1번째대기 중수락프리미엄으로 수락거절수락 = 일일 IP 추적 10회 · 프리미엄으로 수락"
+      "detail": "티켓닉네임신청순번상태결정GIP-Q-U3S23DKEYUM17시 49분 35초1번째대기 중수락프리미엄으로 수락거절수락 = 일일 IP 추적 10회 · 프리미엄으로 수락"
     },
     {
       "name": "access queue badge counts pending",
@@ -134,7 +134,7 @@
     {
       "name": "second ticket issued",
       "ok": true,
-      "detail": "GIP-Q-W93VKY"
+      "detail": "GIP-Q-ZUG84U"
     },
     {
       "name": "admin queue shows two tickets",
@@ -225,6 +225,16 @@
       "name": "no plaintext site passcode in the HTML",
       "ok": true,
       "detail": ""
+    },
+    {
+      "name": "no plaintext admin passcode in the HTML",
+      "ok": true,
+      "detail": ""
+    },
+    {
+      "name": "admin shortcut label carries no passcode",
+      "ok": true,
+      "detail": "관리자 바로 로그인 →"
     }
   ]
 }

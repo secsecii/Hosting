@@ -10,7 +10,7 @@ export const metadata = { title: "관리자" };
 /**
  * /admin — two independent doors:
  *   1. a signed-in account with role ADMIN, or
- *   2. the admin passcode (`20130320` by default), entered on AdminGate.
+ *   2. the admin passcode (server-side default), entered on AdminGate.
  *
  * A passcode session renders the same console; the API validates the signed
  * cookie on every call, so the page shell alone grants nothing.

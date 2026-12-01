@@ -19,7 +19,7 @@ Next.js 14 (App Router) · TypeScript · Tailwind · Prisma/PostgreSQL · Auth.j
 | --- | --- | --- |
 | 진입 | 접속 암호 한 번으로 입장 | **접속코드 → 접속 대기열 → 관리자 수락**(수락/프리미엄으로 수락/거절, 전체 수락) · 대기 화면 자동 폴링(3초) · **관리자 바로 로그인** 우회 |
 | 일일 한도 | FREE 20회 · 프리미엄 무제한 | **FREE 10회 · 프리미엄(PRO/PREMIUM+) 30회** · 헤더·HUD `오늘 IP 추적: N / 10회` · 한도 소진 시 차단 문구 |
-| 검증 | 정적 70 · jsdom 41 · HTTP 68 | **정적 85/85 · jsdom 44/44 · 실서버 HTTP (스크립트 참조) · tsc 0 · next build 성공** |
+| 검증 | 정적 70 · jsdom 41 · HTTP 68 | **정적 86/86 · jsdom 46/46 · 실서버 HTTP (스크립트 참조) · tsc 0 · next build 성공** |
 
 **v3.0.0에서 이어지는 기능**
 
@@ -336,8 +336,8 @@ standalone-preview.html  ← public/standalone-preview.html 과 항상 동일
 | --- | --- |
 | `npx tsc --noEmit` | **오류 0** |
 | `npx next build` | **성공** · 페이지 14개 · API 라우트 55개(72 엔드포인트) |
-| `python3 scripts/verify_project.py` | **85/85 통과** — 접속코드·대기열·관리자 수락·10/30 쿼터·평문 비밀번호 비노출 |
-| `standalone-preview.html` jsdom 런타임 | **44/44 통과** — 접속코드→대기열 티켓, 관리자 수락/프리미엄 수락/거절, 대기 화면 자동 입장, FREE 10회 차단→프리미엄 30회 허용, 관리자 바로 로그인, 배치·지오펜스·내보내기 회귀 (SubtleCrypto·base64 폴백 두 경로 모두) |
+| `python3 scripts/verify_project.py` | **86/86 통과** — 접속코드·대기열·관리자 수락·10/30 쿼터·평문 비밀번호 비노출(잠금 화면 버튼 라벨 포함) |
+| `standalone-preview.html` jsdom 런타임 | **46/46 통과** — 접속코드→대기열 티켓, 관리자 수락/프리미엄 수락/거절, 대기 화면 자동 입장, FREE 10회 차단→프리미엄 30회 허용, 관리자 바로 로그인(암호 숫자 미표시), 배치·지오펜스·내보내기 회귀 (SubtleCrypto·base64 폴백 두 경로 모두) |
 | 실서버 HTTP (`scripts/http_smoke_test.sh`) | **통과** — `/api/access-gate`(접속코드 → `queueRequired`), `/api/access-queue`(티켓·폴링·승인 쿠키), `/api/admin/access-queue`(미인증 401 · 수락/프리미엄/거절), `/api/admin/auth`, 일일 10회 차단, 관리자 API 미인증 401, 진입 307→승인 200, `/admin` 200 |
 | 실측 | Nominatim 역지오코딩 · 8.8.8.8 PTR(`dns.google`) · TCP RTT 측정 · 배치 3개 분석 성공 |
 

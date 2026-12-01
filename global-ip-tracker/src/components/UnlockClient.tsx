@@ -12,7 +12,7 @@ import { apiFetch } from "@/lib/client";
  *     admin approves (optionally with premium) or rejects it. This screen polls
  *     every 3 seconds and enters the app as soon as the approval lands.
  *
- * The owner can skip the queue with the admin passcode (`20130320`), which opens
+ * The owner can skip the queue with the admin passcode, which opens
  * `/admin` directly; the middleware accepts the admin cookie as an entry door.
  */
 
@@ -270,7 +270,7 @@ export default function UnlockClient({ next }: { next: string }) {
                 }}
                 className="font-mono text-[10px] uppercase tracking-[0.16em] text-amber/80 hover:text-amber"
               >
-                관리자 바로 로그인 (20130320) →
+                관리자 바로 로그인 →
               </button>
             </div>
 
@@ -284,8 +284,8 @@ export default function UnlockClient({ next }: { next: string }) {
           <form onSubmit={submitAdmin} className="panel corner-frame p-5">
             <p className="kicker text-amber/80">ADMIN BYPASS</p>
             <p className="mt-2 text-[11px] leading-relaxed text-slate-500">
-              관리자 암호(<span className="font-mono text-amber/80">20130320</span>)로 로그인하면 대기열 없이 관리자
-              콘솔로 들어갑니다. 이 브라우저는 관리자 세션이 있는 동안 접속 잠금도 통과합니다.
+              관리자 암호로 로그인하면 대기열 없이 관리자 콘솔로 들어갑니다. 이 브라우저는 관리자 세션이 있는
+              동안 접속 잠금도 통과합니다.
             </p>
             <label className="label mt-3" htmlFor="admin-code">
               ADMIN PASSCODE
@@ -388,7 +388,7 @@ export default function UnlockClient({ next }: { next: string }) {
               }}
               className="mt-3 font-mono text-[10px] uppercase tracking-[0.16em] text-amber/70 hover:text-amber"
             >
-              관리자 바로 로그인 (20130320) →
+              관리자 바로 로그인 →
             </button>
           </div>
         )}

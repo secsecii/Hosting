@@ -3,7 +3,7 @@
  *
  * Two independent doors lead to the admin console:
  *   1. a signed-in account whose database role is ADMIN (Auth.js session), and
- *   2. the admin passcode (default `20130320`, override with ADMIN_PASSCODE).
+ *   2. the admin passcode (server-side default, override with ADMIN_PASSCODE).
  *
  * The passcode is checked on the server only; the browser receives an
  * HMAC-signed, HttpOnly session cookie (`gip_admin`) with an expiry. Both the

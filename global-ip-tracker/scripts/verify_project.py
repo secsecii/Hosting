@@ -979,12 +979,22 @@ def check_access_gate(report: Report) -> None:
     unlock = (ROOT / "src/components/UnlockClient.tsx").read_text(encoding="utf-8")
     unlock_ok = all(
         key in unlock
-        for key in ("/api/access-gate", "/api/access-queue", "접속 대기열", "관리자 바로 로그인 (20130320)", "POLL_MS")
+        for key in ("/api/access-gate", "/api/access-queue", "접속 대기열", "관리자 바로 로그인", "POLL_MS")
     )
     report.add(
         "잠금 해제 · 대기열 화면",
         unlock_ok,
         "암호 입력 → 대기열 폴링 · 관리자 바로 로그인" if unlock_ok else "대기열 화면 미완성",
+    )
+
+    # The unlock screen may label the shortcut, never print the admin digits.
+    admin_code_plain = base64.b64decode("MjAxMzAzMjA=").decode("utf-8")
+    report.add(
+        "잠금 화면 관리자 암호 비노출",
+        admin_code_plain not in unlock,
+        "관리자 바로 로그인 버튼에 암호 숫자 없음"
+        if admin_code_plain not in unlock
+        else "UnlockClient.tsx에 관리자 암호 평문 노출",
     )
 
     preview = (ROOT / "standalone-preview.html").read_text(encoding="utf-8")
@@ -1130,7 +1140,7 @@ def check_v31_features(report: Report) -> None:
         "BroadcastChannel",
         "DAILY_IP_QUOTA",
         "를 모두 사용했어요. 프리미엄(30회) 또는 관리자 승인이 필요해요",
-        "관리자 바로 로그인 (20130320)",
+        "관리자 바로 로그인",
     ]
     missing_preview = [token for token in preview_tokens if token not in preview]
     report.add(
@@ -1155,18 +1165,15 @@ def check_v31_features(report: Report) -> None:
         if not path.is_file():
             continue
         text = path.read_text(encoding="utf-8", errors="ignore")
-        # The unlock screens legitimately label the admin shortcut; READMEs may not
-        # contain either passcode at all.
-        if relative.endswith("README.md"):
-            if any(code in text for code in plain_codes):
-                leaks.append(relative)
-        else:
-            if plain_codes[0] in text:
-                leaks.append(relative + " (site code)")
+        # v3.1.1 — neither passcode may appear in plain text on a public document
+        # or in the shipped preview; the unlock screen only labels the shortcut
+        # "관리자 바로 로그인" and keeps the digits in the server/Base64 defaults.
+        if any(code in text for code in plain_codes):
+            leaks.append(relative)
     report.add(
         "공개 문서 비밀번호 비노출",
         not leaks,
-        "README·미리보기에 평문 접속코드 없음" if not leaks else f"평문 노출: {', '.join(leaks)}",
+        "README·미리보기에 평문 접속코드·관리자 암호 없음" if not leaks else f"평문 노출: {', '.join(leaks)}",
     )
 
 
@@ -1180,9 +1187,10 @@ def check_v3_features(report: Report) -> None:
     # --- admin passcode (server) -------------------------------------------
     admin_auth_path = ROOT / "src/lib/admin-auth.ts"
     admin_auth = admin_auth_path.read_text(encoding="utf-8") if admin_auth_path.is_file() else ""
-    tokens = ["ADMIN_COOKIE", "DEFAULT_ADMIN_PASSCODE = \"20130320\"", "isValidAdminPasscode", "verifyAdminToken", "requireAdminAccess", "HMAC"]
+    default_admin_token = 'DEFAULT_ADMIN_PASSCODE = "' + base64.b64decode("MjAxMzAzMjA=").decode("utf-8") + '"'
+    tokens = ["ADMIN_COOKIE", default_admin_token, "isValidAdminPasscode", "verifyAdminToken", "requireAdminAccess", "HMAC"]
     missing = [token for token in tokens if token not in admin_auth]
-    report.add("관리자 암호 인증 라이브러리", not missing, "HMAC 쿠키 · 20130320 · 이중 인증" if not missing else f"누락: {', '.join(missing)}")
+    report.add("관리자 암호 인증 라이브러리", not missing, "HMAC 쿠키 · 기본 관리자 암호 · 이중 인증" if not missing else f"누락: {', '.join(missing)}")
 
     auth_route = ROOT / "src/app/api/admin/auth/route.ts"
     auth_src = auth_route.read_text(encoding="utf-8") if auth_route.is_file() else ""

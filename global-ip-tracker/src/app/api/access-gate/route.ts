@@ -18,8 +18,8 @@ const codeSchema = z.object({ code: z.string().trim().min(1).max(64) }).strict()
  * POST /api/access-gate — check the passcode. The correct site passcode does NOT
  *                         open the console any more: it returns
  *                         `{ queueRequired: true }` and the client then joins the
- *                         접속 대기열 through `/api/access-queue`. `20130320` is the
- *                         admin passcode and is only accepted on `/api/admin/auth`.
+ *                         접속 대기열 through `/api/access-queue`. The admin
+ *                         passcode is only accepted on `/api/admin/auth`.
  * DELETE               — lock again (clears access + approval + queue cookies).
  */
 export const GET = withApi("/api/access-gate", async () => {

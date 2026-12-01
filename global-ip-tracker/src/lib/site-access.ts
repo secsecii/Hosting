@@ -13,7 +13,7 @@ import {
  *
  * The entry code is the first door only: a visitor who knows it does not enter
  * the console, they join the 접속 대기열 (waiting queue) and wait for an admin to
- * approve them. `ADMIN_PASSCODE` (`20130320`) is a separate, admin-only door and
+ * approve them. `ADMIN_PASSCODE` is a separate, admin-only door and
  * never grants entry through the site passcode.
  */
 /**

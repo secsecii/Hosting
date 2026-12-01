@@ -303,6 +303,10 @@ async function submitAccessCode(code) {
   await wait(120);
   check("admin export still works", downloads.some((item) => String(item.name).endsWith(".json")));
   check("no plaintext site passcode in the HTML", !html.includes(SITE_CODE));
+  check("no plaintext admin passcode in the HTML", !html.includes(ADMIN_CODE));
+  check("admin shortcut label carries no passcode",
+    /관리자 바로 로그인\s*→/.test(text("accessAdminToggle")) && !text("accessAdminToggle").includes(ADMIN_CODE),
+    text("accessAdminToggle"));
 
   const failed = results.filter((item) => !item.ok);
   const report = {
